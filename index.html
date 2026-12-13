@@ -146,24 +146,30 @@ legend{font-weight:600;padding:0 6px}
     <label>Názov<input id="fName" autocomplete="off"></label>
     <div class="row" style="margin-top:8px">
       <label>Podlažie<select id="fFloor"></select></label>
-      <label>Výška stien (m)<input id="fH" inputmode="decimal"></label>
+      <label>Výška miestnosti (m)<input id="fH" inputmode="decimal"></label>
     </div>
     <fieldset><legend>Tvar a steny</legend>
       <div class="row" style="align-items:flex-end">
         <label>Šírka (m)<input id="fW" inputmode="decimal"></label>
         <label>Dĺžka (m)<input id="fL" inputmode="decimal"></label>
-        <button type="button" id="fRect">Obdĺžnik</button>
+        <button type="button" id="fRect">Na obdĺžnik</button>
       </div>
       <table class="wt" id="fWalls"></table>
       <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin:6px 0"><input type="checkbox" id="fKeep" checked style="width:22px;min-height:22px;margin:0">Udržať tvar uzavretý (protiľahlá stena sa prispôsobí)</label>
       <div class="btns"><button type="button" id="fAddW">+ stena</button><button type="button" id="fRot" class="ghost">Otočiť o 90°</button></div>
-      <p class="hint">Dĺžky stien prepíšte podľa skutočných meraní. Steny idú za sebou dookola. Uhol je otočenie na konci steny: 90 = doprava, −90 = doľava. Ak tvar neuzavriete, posledná stena sa dopočíta.</p>
+      <p class="hint">Šírku a dĺžku môžete prepísať, tvar sa natiahne. Dĺžky stien prepíšte podľa skutočných meraní. Steny idú za sebou dookola. Uhol je otočenie na konci steny: 90 = doprava, −90 = doľava. Ak tvar neuzavriete, posledná stena sa dopočíta.</p>
       <svg id="prev"></svg>
     </fieldset>
     <fieldset><legend>Dvere a okná</legend>
       <table class="wt" id="fOps"></table>
       <div class="btns"><button type="button" id="fAddD">+ dvere</button><button type="button" id="fAddO">+ okno</button></div>
       <p class="hint">Odstup sa meria od začiatku steny (rohu, z ktorého stena vychádza).</p>
+    </fieldset>
+    <fieldset><legend>Výšky a šikmý strop</legend>
+      <label>Podlaha vyššie / nižšie oproti podlažiu (m)<input id="fFo" inputmode="decimal"></label>
+      <table class="wt" id="fHs"></table>
+      <p class="hint">Výška steny: prázdne = výška miestnosti. Šikmina: sklon stropu od tejto steny v stupňoch (napr. 45); stena má potom výšku nadmurovky a strop stúpa až po výšku miestnosti. Schodík v podlahe nakreslite ako samostatnú miestnosť s inou výškou podlahy.</p>
+      <div id="fStat" class="hint"></div>
     </fieldset>
     <div class="acts"><button type="button" id="fCancel" class="ghost">Zrušiť</button><button type="submit" class="pri">Uložiť</button></div>
   </form>
@@ -263,6 +269,8 @@ function planSVG(o){const{P,s,pal,W,H}=o;let h='';
   const ww=Math.max(2.5,0.12*s);
   for(const r of o.rooms){const Wp=wp(r),pts=Wp.map(q=>P(q).join(',')).join(' '),isS=r.id===o.sel;
     h+=`<g data-room="${r.id}"><polygon points="${pts}" fill="${isS?pal.sel:pal.room}" stroke="${isS?pal.acc:pal.ink}" stroke-width="${ww}" stroke-linejoin="miter"/>`;
+    const sl=slopes(r,Wp);if(sl.length)for(const [thr,op] of [[2,0.22],[1.3,0.3]]){let z='';for(const q of sl){const d=(thr-q.h)/q.t;if(d<=0)continue;const c=clipHP(Wp,p=>d-lineDist(p,q.w));if(c.length>2)z+=`<polygon points="${c.map(v=>P(v).join(',')).join(' ')}"/>`}
+      if(z)h+=`<g fill="#2f6db5" opacity="${op}" pointer-events="none">${z}</g>`}
     for(const op of r.ops||[]){if(op.wall>=Wp.length)continue;const w=wallInfo(Wp,op.wall),A=[w.a[0]+w.d[0]*op.off,w.a[1]+w.d[1]*op.off],B=[A[0]+w.d[0]*op.w,A[1]+w.d[1]*op.w],a=P(A),b=P(B);
       h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.bg}" stroke-width="${ww+2}"/>`;
       if(op.t==='o'){h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.ink}" stroke-width="1.5"/>`;
@@ -281,6 +289,7 @@ function renderPlan(){if(tab!=='plan')return;const bb=svg.getBoundingClientRect(
   svg.innerHTML=planSVG({P:q=>[q[0]*V.s+V.ox,q[1]*V.s+V.oy],s:V.s,pal:PAL,W,H,grid:1,rooms:floorRooms(cur),ghost:ghostRooms(),sel});
   if(!floorRooms(cur).length&&!D)svg.innerHTML+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">Nakreslite ju prstom alebo dajte + Miestnosť</text>`;
   if(D)svg.innerHTML+=drawOverlay();
+  else if(sel&&room(sel)&&room(sel).floor===cur)svg.innerHTML+=handles(room(sel));
   renderSel()}
 function bounds(rs){let a=[1e9,1e9,-1e9,-1e9];for(const r of rs)for(const q of wp(r)){a[0]=Math.min(a[0],q[0]);a[1]=Math.min(a[1],q[1]);a[2]=Math.max(a[2],q[0]);a[3]=Math.max(a[3],q[1])}return rs.length?a:[0,0,8,8]}
 let fitted=0;function fitView(){const bb=svg.getBoundingClientRect(),W=bb.width||360,H=bb.height||500;fitted=W>0;const b=bounds(floorRooms(cur).concat(ghostRooms())),top=56,bot=130;
@@ -299,7 +308,8 @@ function snapPos(r,nx,ny){const thr=14/V.s,mine=r.pts.map(q=>[q[0]+nx,q[1]+ny]);
 svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);const b=svg.getBoundingClientRect();ptr.set(e.pointerId,[e.clientX-b.left,e.clientY-b.top]);
   if(ptr.size===2){const[p1,p2]=[...ptr.values()];drag={t:'pinch',d0:Math.hypot(p1[0]-p2[0],p1[1]-p2[1]),m0:[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2],V0:{...V}};if(D){D.cur=null;renderPlan()}return}
   if(D){if(ptr.size>2)return;drag={t:'draw'};D.cur=drawPt(ptr.get(e.pointerId));renderPlan();return}
-  const g=e.target.closest('[data-room]'),p=ptr.get(e.pointerId);
+  const g=e.target.closest('[data-room]'),p=ptr.get(e.pointerId),hd=e.target.closest('[data-hv],[data-hw]');
+  if(hd&&sel&&room(sel)){const r=room(sel),v=hd.dataset.hv!=null;drag={t:v?'vert':'wall',i:+(v?hd.dataset.hv:hd.dataset.hw),id:r.id,s:p,W0:wp(r),snap:JSON.stringify(S),moved:0};return}
   if(g){const r=room(g.dataset.room);sel=r.id;drag={t:'room',id:r.id,s:p,o:[r.x,r.y],snap:JSON.stringify(S),moved:0};renderPlan()}
   else drag={t:'pan',s:p,o:[V.ox,V.oy],moved:0}});
 svg.addEventListener('pointermove',e=>{if(D&&!ptr.size&&e.pointerType==='mouse'){const b=svg.getBoundingClientRect();D.cur=drawPt([e.clientX-b.left,e.clientY-b.top]);renderPlan();return}
@@ -309,10 +319,11 @@ svg.addEventListener('pointermove',e=>{if(D&&!ptr.size&&e.pointerType==='mouse')
     const ns=Math.max(5,Math.min(400,V0.s*d/drag.d0)),wx=(drag.m0[0]-V0.ox)/V0.s,wy=(drag.m0[1]-V0.oy)/V0.s;V.s=ns;V.ox=m[0]-wx*ns;V.oy=m[1]-wy*ns;renderPlan();return}
   const dx=p[0]-drag.s[0],dy=p[1]-drag.s[1];if(Math.hypot(dx,dy)>4)drag.moved=1;if(!drag.moved)return;
   if(drag.t==='pan'){V.ox=drag.o[0]+dx;V.oy=drag.o[1]+dy;renderPlan()}
-  else if(drag.t==='room'){const r=room(drag.id);[r.x,r.y]=snapPos(r,drag.o[0]+dx/V.s,drag.o[1]+dy/V.s);renderPlan()}});
+  else if(drag.t==='room'){const r=room(drag.id);[r.x,r.y]=snapPos(r,drag.o[0]+dx/V.s,drag.o[1]+dy/V.s);renderPlan()}
+  else if(drag.t==='vert'||drag.t==='wall')reshape(drag,dx/V.s,dy/V.s)});
 function up(e){ptr.delete(e.pointerId);if(!drag)return;
   if(drag.t==='draw'){drag=null;if(D&&D.cur&&e.type==='pointerup')addPt(e.pointerType==='mouse');else if(D){D.cur=null;renderPlan()}return}
-  if(drag.t==='room'&&drag.moved){hist.push(drag.snap);delete S.sample;save();build3()}
+  if((drag.t==='room'||drag.t==='vert'||drag.t==='wall')&&drag.moved){hist.push(drag.snap);delete S.sample;save();build3();if(drag.t!=='room')renderAll()}
   if(drag.t==='pan'&&!drag.moved&&sel){sel=null;renderPlan()}
   if(drag.t==='pinch'&&ptr.size===1){const[k,p]=[...ptr.entries()][0];drag={t:'pan',s:p,o:[V.ox,V.oy],moved:1};return}
   if(!ptr.size)drag=null}
@@ -320,7 +331,7 @@ svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('dblclick',e=>{if(D)return;const g=e.target.closest('[data-room]');if(g)edit(g.dataset.room)});
 
 function renderSel(){const b=$('#selbar'),r=sel&&room(sel);b.hidden=!r;if(!r)return;
-  b.innerHTML=`<b>${esc(r.name)} · ${fmt(area(r.pts),1)} m² · výška ${fmt(r.h)} m</b><button id="sE" class="pri">Upraviť</button><button id="sR">Otočiť</button><button id="sC">Kopírovať</button><button id="sD">Zmazať</button>`;
+  const st=rstats(r);b.innerHTML=`<b>${esc(r.name)} · ${fmt(st.A,1)} m² · výška ${fmt(r.h)} m${st.sl?` · nad 2 m: ${fmt(st.a2,1)} m²`:''}</b><span class="hint" style="flex:1 1 100%;margin:0">Rozmer zmeníte ťahaním krúžkov na rohoch a stenách.</span><button id="sE" class="pri">Upraviť</button><button id="sR">Otočiť</button><button id="sC">Kopírovať</button><button id="sD">Zmazať</button>`;
   $('#sE').onclick=()=>edit(r.id);
   $('#sR').onclick=()=>commit(()=>{const c=centroid(wp(r));r.pts=normPts(r.pts.map(q=>[-q[1],q[0]]));const n=centroid(wp(r));r.x=r3(r.x+c[0]-n[0]);r.y=r3(r.y+c[1]-n[1])});
   $('#sC').onclick=()=>{const id=uid();commit(()=>S.rooms.push({...JSON.parse(JSON.stringify(r)),id,name:r.name+' (kópia)',x:r.x+0.5,y:r.y+0.5}));sel=id;renderPlan()};
@@ -329,7 +340,8 @@ function renderSel(){const b=$('#selbar'),r=sel&&room(sel);b.hidden=!r;if(!r)ret
 /* ---------- editor miestnosti ---------- */
 let E=null;
 function edit(id){const r=id&&room(id);
-  E=r?{id,walls:ptsToWalls(r.pts),ops:JSON.parse(JSON.stringify(r.ops||[])),h0:heading0(r.pts)}:{id:null,walls:rectW(4,3),ops:[],h0:0};
+  E=r?{id,walls:ptsToWalls(r.pts),ops:JSON.parse(JSON.stringify(r.ops||[])),h0:heading0(r.pts),wx:JSON.parse(JSON.stringify(r.wx||[]))}:{id:null,walls:rectW(4,3),ops:[],h0:0,wx:[]};
+  $('#fFo').value=fmt(r&&r.fo||0);
   $('#rfT').textContent=r?'Upraviť miestnosť':'Nová miestnosť';
   $('#fName').value=r?r.name:'Miestnosť '+(S.rooms.length+1);
   $('#fFloor').innerHTML=S.floors.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('');$('#fFloor').value=r?r.floor:cur;
@@ -339,11 +351,16 @@ function edit(id){const r=id&&room(id);
 function renderE(){
   $('#fWalls').innerHTML='<tr><th>Stena</th><th>Dĺžka (m)</th><th>Uhol (°)</th><th></th></tr>'+E.walls.map((w,i)=>`<tr><td>${i+1}</td><td><input data-w="${i}" data-k="0" value="${fmt(w[0])}" inputmode="decimal"></td><td><input data-w="${i}" data-k="1" value="${String(w[1]).replace('.',',')}" inputmode="decimal"></td><td><button type="button" class="x" data-wx="${i}" aria-label="Odstrániť stenu">×</button></td></tr>`).join('');
   const n=ptsE().length;
+  $('#fHs').innerHTML='<tr><th>Stena</th><th>Výška steny (m)</th><th>Šikmina (°)</th></tr>'+Array.from({length:n},(_,i)=>{const x=E.wx[i]||{};return`<tr><td>${i+1}</td><td><input data-hx="${i}" data-k="h" value="${x.h!=null?fmt(x.h):''}" placeholder="—" inputmode="decimal"></td><td><input data-hx="${i}" data-k="a" value="${x.a?String(x.a).replace('.',','):''}" placeholder="—" inputmode="decimal"></td></tr>`}).join('');
   $('#fOps').innerHTML=E.ops.length?'<tr><th>Typ</th><th>Stena</th><th>Odstup</th><th>Šírka</th><th>Výška</th><th>Parapet</th><th></th></tr>'+E.ops.map((o,i)=>`<tr><td>${o.t==='d'?'Dvere':'Okno'}</td><td><select data-o="${i}" data-k="wall">${Array.from({length:n},(_,j)=>`<option value="${j}" ${j===o.wall?'selected':''}>${j+1}</option>`).join('')}</select></td>${['off','w','h','sill'].map(k=>`<td><input data-o="${i}" data-k="${k}" value="${fmt(o[k])}" inputmode="decimal"></td>`).join('')}<td><button type="button" class="x" data-ox="${i}" aria-label="Odstrániť">×</button></td></tr>`).join(''):'<tr><td class="hint">Zatiaľ žiadne dvere ani okná.</td></tr>';
   prevE()}
-function prevE(){const p=ptsE(),el=$('#prev'),W=el.clientWidth||300,H=150;if(p.length<3){el.innerHTML='';return}
+function bbWL(p){const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);return[Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)]}
+function wxE(n){const a=Array.from({length:n},(_,i)=>{const x=E.wx[i];return x&&(x.h!=null||x.a)?{h:x.h??null,a:x.a||0}:null});return a.some(Boolean)?a:undefined}
+function statE(){const p=ptsE(),r={h:Math.max(1,num($('#fH').value,2.6)),pts:p,wx:wxE(p.length)},st=rstats(r);
+  $('#fStat').textContent=st.sl?`Plocha ${fmt(st.A,1)} m²: nad 2 m ${fmt(st.a2,1)} m², 1,3–2 m ${fmt(st.a20,1)} m², pod 1,3 m ${fmt(st.a13,1)} m². Objem ${fmt(st.vol,1)} m³.`:`Plocha ${fmt(st.A,1)} m², objem ${fmt(st.vol,1)} m³.`}
+function prevE(){statE();const p=ptsE(),el=$('#prev'),W=el.clientWidth||300,H=150;if(p.length<3){el.innerHTML='';return}
   const b=bounds([{x:0,y:0,pts:p}]),s=Math.min((W-50)/(b[2]||1),(H-36)/(b[3]||1)),ox=(W-b[2]*s)/2,oy=(H-b[3]*s)/2;
-  const r={id:'p',name:'',x:0,y:0,pts:p,ops:E.ops};let h=planSVG({P:q=>[q[0]*s+ox,q[1]*s+oy],s,pal:PAL,W,H,rooms:[r],labels:false});
+  const r={id:'p',name:'',x:0,y:0,pts:p,ops:E.ops,h:Math.max(1,num($('#fH').value,2.6)),wx:wxE(p.length)};let h=planSVG({P:q=>[q[0]*s+ox,q[1]*s+oy],s,pal:PAL,W,H,rooms:[r],labels:false});
   for(let i=0;i<p.length;i++){const w=wallInfo(p,i),m=[((w.a[0]+w.b[0])/2+w.n[0]*0.0)*s+ox+w.n[0]*14,((w.a[1]+w.b[1])/2)*s+oy+w.n[1]*14];h+=`<text x="${m[0]}" y="${m[1]}" font-size="12" fill="#ff4f00" font-weight="600" text-anchor="middle" dominant-baseline="middle">${i+1}</text>`}
   el.innerHTML=h}
 function closeErr(w){let x=0,y=0,h=0;const H=[];for(const [L,t] of w){H.push(h);x+=L*Math.cos(h);y+=L*Math.sin(h);h+=t*Math.PI/180}return{x,y,H}}
@@ -354,8 +371,14 @@ function keepClosed(i,before){const w=E.walls,n=w.length,c0=closeErr(before);if(
       const L=w[j][0]-err/f;if(L>=0.05){w[j][0]=Math.round(L*1000)/1000;const inp=document.querySelector(`#fWalls [data-w="${j}"][data-k="0"]`);if(inp)inp.value=fmt(w[j][0]);break}}}}
 $('#fWalls').addEventListener('input',e=>{const t=e.target;if(t.dataset.w==null)return;const before=JSON.parse(JSON.stringify(E.walls));E.walls[+t.dataset.w][+t.dataset.k]=num(t.value,0);
   if(t.dataset.k==='0'&&$('#fKeep').checked)keepClosed(+t.dataset.w,before);
-  const n=ptsE().length;E.ops.forEach(o=>{if(o.wall>=n)o.wall=n-1});prevE()});
-$('#fWalls').addEventListener('click',e=>{const i=e.target.dataset.wx;if(i==null)return;if(E.walls.length<=3)return toast('Miestnosť potrebuje aspoň 3 steny');E.walls.splice(+i,1);renderE()});
+  const n=ptsE().length;E.ops.forEach(o=>{if(o.wall>=n)o.wall=n-1});const wl=bbWL(ptsE());$('#fW').value=fmt(wl[0]);$('#fL').value=fmt(wl[1]);prevE()});
+$('#fHs').addEventListener('input',e=>{const t=e.target;if(t.dataset.hx==null)return;const i=+t.dataset.hx,x=E.wx[i]=E.wx[i]||{},v=t.value.trim();
+  if(t.dataset.k==='h')x.h=v===''?null:Math.max(0,num(v,0));else x.a=v===''?0:Math.max(0,Math.min(80,num(v,0)));prevE()});
+$('#fH').addEventListener('input',()=>prevE());
+function scaleE(){const p=ptsE(),wl=bbWL(p),W=num($('#fW').value,0),L=num($('#fL').value,0);if(W<0.1||L<0.1||!wl[0]||!wl[1])return;
+  const q=p.map(v=>[v[0]*W/wl[0],v[1]*L/wl[1]]);E.walls=ptsToWalls(q);E.h0=heading0(q);renderE()}
+$('#fW').addEventListener('input',scaleE);$('#fL').addEventListener('input',scaleE);
+$('#fWalls').addEventListener('click',e=>{const i=e.target.dataset.wx;if(i==null)return;if(E.walls.length<=3)return toast('Miestnosť potrebuje aspoň 3 steny');E.walls.splice(+i,1);E.wx.splice(+i,1);renderE()});
 $('#fOps').addEventListener('input',e=>{const t=e.target;if(t.dataset.o==null)return;E.ops[+t.dataset.o][t.dataset.k]=num(t.value,0);prevE()});
 $('#fOps').addEventListener('click',e=>{const i=e.target.dataset.ox;if(i==null)return;E.ops.splice(+i,1);renderE()});
 $('#fRect').onclick=()=>{E.walls=rectW(num($('#fW').value,4),num($('#fL').value,3));E.h0=0;renderE()};
@@ -365,10 +388,31 @@ $('#fAddD').onclick=()=>{E.ops.push({t:'d',wall:0,off:0.3,w:0.9,h:2.0,sill:0});r
 $('#fAddO').onclick=()=>{E.ops.push({t:'o',wall:0,off:0.5,w:1.2,h:1.4,sill:0.9});renderE()};
 $('#fCancel').onclick=()=>{$('#sheet').hidden=true;E=null};
 $('#rf').onsubmit=e=>{e.preventDefault();const p=ptsE();if(p.length<3||area(p)<0.05)return toast('Tvar nie je platný: skontrolujte dĺžky a uhly');
-  const d={name:$('#fName').value.trim()||'Miestnosť',floor:$('#fFloor').value,h:Math.max(1,num($('#fH').value,2.6)),pts:p,ops:E.ops};
+  const d={name:$('#fName').value.trim()||'Miestnosť',floor:$('#fFloor').value,h:Math.max(1,num($('#fH').value,2.6)),pts:p,ops:E.ops,wx:wxE(p.length),fo:num($('#fFo').value,0)};
   commit(()=>{if(E.id)Object.assign(room(E.id),d);else{const b=bounds(floorRooms(d.floor)),id=uid();S.rooms.push({id,x:floorRooms(d.floor).length?r3(b[2]+0.5):0,y:floorRooms(d.floor).length?r3(b[1]):0,...d});sel=id}});
   if(d.floor!==cur){cur=d.floor;renderAll()}$('#sheet').hidden=true;E=null;if(tab==='plan'&&!svg.querySelector('[data-room="'+sel+'"]'))fitView()};
 $('#addBtn').onclick=()=>edit(null);
+
+/* ---------- šikmý strop ---------- */
+function lineDist(p,w){return(p[0]-w.a[0])*w.n[0]+(p[1]-w.a[1])*w.n[1]}
+function slopes(r,P){const o=[];(r.wx||[]).forEach((x,i)=>{if(x&&x.a>0&&x.h!=null&&x.h<r.h&&i<P.length)o.push({i,h:x.h,t:Math.tan(Math.min(80,x.a)*Math.PI/180),w:wallInfo(P,i)})});return o}
+function ceilAt(r,sl,p){let h=r.h;for(const q of sl)h=Math.min(h,q.h+Math.max(0,lineDist(p,q.w))*q.t);return h}
+function clipHP(P,f){const o=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],fa=f(a),fb=f(b);if(fa>=0)o.push(a);if((fa>=0)!=(fb>=0)){const t=fa/(fa-fb);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return o}
+function rstats(r){const P=r.pts,A=area(P),sl=slopes(r,P);if(!sl.length)return{A,vol:A*r.h,sl:0,a2:A,a20:0,a13:0};
+  const b=bounds([{x:0,y:0,pts:P}]),st=Math.max(0.03,Math.sqrt(A/12000));let n=0,v=0,c13=0,c20=0;
+  for(let x=b[0]+st/2;x<b[2];x+=st)for(let y=b[1]+st/2;y<b[3];y+=st){if(!inside([x,y],P))continue;n++;const h=ceilAt(r,sl,[x,y]);v+=h;if(h<1.3)c13++;else if(h<2)c20++}
+  if(!n)return{A,vol:A*r.h,sl:0,a2:A,a20:0,a13:0};const k=A/n;return{A,vol:v*k,sl:1,a13:c13*k,a20:c20*k,a2:A-(c13+c20)*k}}
+
+/* ---------- úprava tvaru ťahaním ---------- */
+function handles(r){const P=wp(r).map(q=>[q[0]*V.s+V.ox,q[1]*V.s+V.oy]),n=P.length;let h='';
+  for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<56)continue;const m=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=[(b[0]-a[0])/L*9,(b[1]-a[1])/L*9];
+    h+=`<g data-hw="${i}"><circle cx="${m[0]}" cy="${m[1]}" r="20" fill="transparent"/><line x1="${m[0]-d[0]}" y1="${m[1]-d[1]}" x2="${m[0]+d[0]}" y2="${m[1]+d[1]}" stroke="#ff4f00" stroke-width="8" stroke-linecap="round"/><line x1="${m[0]-d[0]}" y1="${m[1]-d[1]}" x2="${m[0]+d[0]}" y2="${m[1]+d[1]}" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>`}
+  for(let i=0;i<n;i++)h+=`<g data-hv="${i}"><circle cx="${P[i][0]}" cy="${P[i][1]}" r="20" fill="transparent"/><circle cx="${P[i][0]}" cy="${P[i][1]}" r="7" fill="#fff" stroke="#ff4f00" stroke-width="3"/></g>`;
+  return h}
+function reshape(dr,dx,dy){const r=room(dr.id);if(!r)return;const W=dr.W0.map(q=>q.slice()),n=W.length,i=dr.i,R=v=>Math.round(v*20)/20;
+  if(dr.t==='vert'){let x=dr.W0[i][0]+R(dx),y=dr.W0[i][1]+R(dy);const t=10/V.s;for(const q of [W[(i+n-1)%n],W[(i+1)%n]]){if(Math.abs(x-q[0])<t)x=q[0];if(Math.abs(y-q[1])<t)y=q[1]}W[i]=[x,y]}
+  else{const w=wallInfo(dr.W0,i),m=R(dx*w.n[0]+dy*w.n[1]),j=(i+1)%n;W[i]=[W[i][0]+w.n[0]*m,W[i][1]+w.n[1]*m];W[j]=[W[j][0]+w.n[0]*m,W[j][1]+w.n[1]*m]}
+  if(area(W)<0.2)return;const mx=Math.min(...W.map(q=>q[0])),my=Math.min(...W.map(q=>q[1]));r.x=r3(mx);r.y=r3(my);r.pts=W.map(q=>[r3(q[0]-mx),r3(q[1]-my)]);renderPlan()}
 
 /* smer prvej steny – aby úprava v editore miestnosť neotočila */
 function heading0(p){if(p.length<2)return 0;let h=Math.atan2(p[1][1]-p[0][1],p[1][0]-p[0][0]);const k=Math.round(h/(Math.PI/2));if(Math.abs(h-k*Math.PI/2)<1e-3)h=k*Math.PI/2;return(h+2*Math.PI)%(2*Math.PI)}
@@ -426,10 +470,10 @@ $('#dDone').onclick=finishDraw;
 
 /* ---------- zoznam ---------- */
 function renderList(){const el=$('#v-list');let tot=0,vol=0,h='';
-  for(const f of [...S.floors].sort((a,b)=>a.elev-b.elev)){const rs=floorRooms(f.id);const fa=rs.reduce((s,r)=>s+area(r.pts),0);tot+=fa;vol+=rs.reduce((s,r)=>s+area(r.pts)*r.h,0);
+  for(const f of [...S.floors].sort((a,b)=>a.elev-b.elev)){const rs=floorRooms(f.id);const fa=rs.reduce((s,r)=>s+area(r.pts),0);tot+=fa;vol+=rs.reduce((s,r)=>s+rstats(r).vol,0);
     h+=`<h2>${esc(f.name)} <span class="hint" style="font-size:15px">· podlaha +${fmt(f.elev)} m · ${fmt(fa,1)} m²</span></h2>
     <div class="btns"><button class="ghost" data-fe="${f.id}">Upraviť podlažie</button>${S.floors.length>1?`<button class="ghost" data-fd="${f.id}">Zmazať podlažie</button>`:''}</div>
-    <table><tr><th>Miestnosť</th><th class="n">Plocha m²</th><th class="n">Obvod m</th><th class="n">Výška m</th></tr>${rs.map(r=>`<tr class="cl" data-r="${r.id}"><td>${esc(r.name)}</td><td class="n">${fmt(area(r.pts),1)}</td><td class="n">${fmt(perim(r.pts),1)}</td><td class="n">${fmt(r.h)}</td></tr>`).join('')||'<tr><td colspan="4" class="hint">Bez miestností</td></tr>'}</table>`}
+    <table><tr><th>Miestnosť</th><th class="n">Plocha m²</th><th class="n">Obvod m</th><th class="n">Výška m</th></tr>${rs.map(r=>`<tr class="cl" data-r="${r.id}"><td>${esc(r.name)}${(st=>st.sl?`<br><span class="hint">šikmina: nad 2 m ${fmt(st.a2,1)} · 1,3–2 m ${fmt(st.a20,1)} · pod 1,3 m ${fmt(st.a13,1)} m²</span>`:'')(rstats(r))}</td><td class="n">${fmt(area(r.pts),1)}</td><td class="n">${fmt(perim(r.pts),1)}</td><td class="n">${fmt(r.h)}</td></tr>`).join('')||'<tr><td colspan="4" class="hint">Bez miestností</td></tr>'}</table>`}
   el.innerHTML=`<h2>${esc(S.name)}</h2>${S.sample?'<p class="hint">Ukážkové údaje. Začnite vlastný dom v záložke Súbory → Nový prázdny projekt.</p>':''}<div class="tot"><div class="acc"><b>${fmt(tot,1)} m²</b>podlahová plocha</div><div><b>${S.rooms.length}</b>miestností</div><div><b>${fmt(vol,0)} m³</b>objem</div></div>`+h;
   el.querySelectorAll('[data-r]').forEach(t=>t.onclick=()=>{const r=room(t.dataset.r);cur=r.floor;sel=r.id;chips();show('plan')});
   el.querySelectorAll('[data-fe]').forEach(b=>b.onclick=async()=>{const f=floorOf(b.dataset.fe);const v=await ask('Upraviť podlažie','',[{label:'Názov',value:f.name},{label:'Výška podlahy (m)',value:fmt(f.elev),num:1}],'Uložiť');if(v)commit(()=>{f.name=v[0]||f.name;f.elev=num(v[1],f.elev)})});
@@ -455,17 +499,26 @@ function init3(){if(R3||!window.THREE)return;if(!window.THREE){return}
   c.addEventListener('wheel',e=>{e.preventDefault();orb.r=Math.max(2,Math.min(200,orb.r*(e.deltaY>0?1.1:0.9)));draw3()},{passive:false})}
 function draw3(){if(!R3)return;const{ren,sc,cam}=R3,t=orb.t;cam.position.set(t.x+orb.r*Math.cos(orb.ph)*Math.sin(orb.th),t.y+orb.r*Math.sin(orb.ph),t.z+orb.r*Math.cos(orb.ph)*Math.cos(orb.th));cam.lookAt(t);ren.render(sc,cam)}
 const PASTEL=[0xe9b48f,0x9fbfdc,0xb4cf9f,0xe3c878,0xc2a8d8,0x93cbc4,0xe0a3b0];
-function meshes(target,rooms,opt={}){const wallM=new THREE.MeshLambertMaterial({color:0xf3f3f1}),glass=new THREE.MeshLambertMaterial({color:0x8fc3e8,transparent:true,opacity:0.45});
-  rooms.forEach((r,ri)=>{const f=floorOf(r.floor),y0=f.elev,P=wp(r),H=opt.low?Math.min(1.1,r.h):r.h,g=new THREE.Group();g.name=r.name;
+function meshes(target,rooms,opt={}){const wallM=new THREE.MeshLambertMaterial({color:0xf3f3f1,side:THREE.DoubleSide}),glass=new THREE.MeshLambertMaterial({color:0x8fc3e8,transparent:true,opacity:0.45,side:THREE.DoubleSide});
+  rooms.forEach((r,ri)=>{const f=floorOf(r.floor),y0=f.elev+(r.fo||0),P=wp(r),cap=opt.low?Math.min(1.1,r.h):1e9,sl=slopes(r,P),g=new THREE.Group();g.name=r.name;
     const sh=new THREE.Shape(P.map(q=>new THREE.Vector2(q[0],-q[1])));const fl=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshLambertMaterial({color:r.id===sel?0xff7a40:PASTEL[ri%PASTEL.length],side:THREE.DoubleSide}));
     fl.rotation.x=-Math.PI/2;fl.position.y=y0+0.002;g.add(fl);
-    const box=(w,a,len,s0,b0,b1,m)=>{if(len<0.005||b1-b0<0.005)return;const bx=new THREE.Mesh(new THREE.BoxGeometry(len,b1-b0,m===glass?0.02:0.1),m);
-      bx.position.set(w.a[0]+w.d[0]*(s0+len/2),y0+(b0+b1)/2,w.a[1]+w.d[1]*(s0+len/2));bx.rotation.y=-a;g.add(bx)};
-    for(let i=0;i<P.length;i++){const w=wallInfo(P,i),a=Math.atan2(w.d[1],w.d[0]);
+    /* hranol steny od s0 po s1 s premenlivou spodnou (b) a hornou (t) hranou */
+    const prism=(w,s0,s1,b0,b1,t0,t1,m)=>{t0=Math.max(t0,b0);t1=Math.max(t1,b1);if(s1-s0<0.003||(t0-b0<0.003&&t1-b1<0.003))return;
+      const T=m===glass?0.01:0.05,S=[s0,s1],B=[b0,b1],Tp=[t0,t1];
+      const v=(si,k,top)=>[w.a[0]+w.d[0]*S[si]+w.n[0]*(k?T:-T),y0+(top?Tp[si]:B[si]),w.a[1]+w.d[1]*S[si]+w.n[1]*(k?T:-T)];
+      const Q=[[[0,0,0],[1,0,0],[1,0,1],[0,0,1]],[[0,1,0],[0,1,1],[1,1,1],[1,1,0]],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]],[[0,0,0],[0,0,1],[0,1,1],[0,1,0]],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]];
+      const arr=[];for(const q of Q){const c=q.map(x=>v(...x));for(const t of [c[0],c[1],c[2],c[0],c[2],c[3]])arr.push(...t)}
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));geo.computeVertexNormals();g.add(new THREE.Mesh(geo,m))};
+    for(let i=0;i<P.length;i++){const w=wallInfo(P,i),own=r.wx&&r.wx[i]&&r.wx[i].h!=null?r.wx[i].h:1e9;
+      const top=s=>Math.min(cap,own,ceilAt(r,sl,[w.a[0]+w.d[0]*s,w.a[1]+w.d[1]*s]));
       const ops=(r.ops||[]).filter(o=>o.wall===i).map(o=>({...o,off:Math.max(0,Math.min(w.L,o.off)),w:Math.max(0,Math.min(w.L-Math.max(0,o.off),o.w))})).sort((x,y)=>x.off-y.off);
-      let s=0;for(const o of ops){if(o.off>s)box(w,a,o.off-s,s,0,H,wallM);const top=Math.min(H,o.sill+o.h);
-        box(w,a,o.w,o.off,0,Math.min(o.sill,H),wallM);box(w,a,o.w,o.off,top,H,wallM);if(o.t==='o'&&o.sill<H)box(w,a,o.w,o.off,o.sill,top,glass);s=Math.max(s,o.off+o.w)}
-      if(s<w.L)box(w,a,w.L-s,s,0,H,wallM)}
+      const cuts=new Set([0,w.L]);for(const o of ops){cuts.add(o.off);cuts.add(o.off+o.w)}if(sl.length)for(let s=0.2;s<w.L;s+=0.2)cuts.add(r3(s));
+      const cs=[...cuts].filter(s=>s>=0&&s<=w.L).sort((a,b)=>a-b);
+      for(let k=0;k<cs.length-1;k++){const s0=cs[k],s1=cs[k+1],sm=(s0+s1)/2,t0=top(s0),t1=top(s1),o=ops.find(o=>sm>o.off&&sm<o.off+o.w);
+        if(!o){prism(w,s0,s1,0,0,t0,t1,wallM);continue}
+        const a=o.sill,b=o.sill+o.h;prism(w,s0,s1,0,0,Math.min(a,t0),Math.min(a,t1),wallM);prism(w,s0,s1,Math.min(b,t0),Math.min(b,t1),t0,t1,wallM);
+        if(o.t==='o')prism(w,s0,s1,Math.min(a,t0),Math.min(a,t1),Math.min(b,t0),Math.min(b,t1),glass)}}
     target.add(g)})}
 function build3(){if(!R3||tab!=='d3')return;const{grp,sc}=R3;grp.children.slice().forEach(c=>{grp.remove(c);c.traverse(o=>{if(o.geometry)o.geometry.dispose()})});
   const rs=all3?S.rooms:floorRooms(cur);meshes(grp,rs,{low});
