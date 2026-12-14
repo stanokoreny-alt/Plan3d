@@ -196,7 +196,7 @@ legend{font-weight:600;padding:0 6px}
 <div class="sheet" id="pick" hidden><div>
   <h3>Vložiť do steny</h3><p class="hint">Vyberte prvok a potom ťuknite na stenu v pôdoryse. Neskôr ho môžete prstom posúvať po stenách a ťuknutím upraviť.</p>
   <div class="pick">
-    <button data-pk="o:d"><i style="color:var(--mut)">⌒</i>Dvere</button><button data-pk="o:o"><i style="color:var(--mut)">▭</i>Okno</button>
+    <button data-pk="o:d"><i style="color:var(--mut)">⌒</i>Dvere</button><button data-pk="o:o"><i style="color:var(--mut)">▭</i>Okno</button><button data-pk="o:p"><i style="color:var(--mut)">⊓</i>Priechod</button>
     <button data-pk="e:230"><i style="color:#d0342c">Z</i>Zásuvka 230V</button><button data-pk="e:data"><i style="color:#2f6db5">D</i>Dátová zásuvka</button>
     <button data-pk="e:sw"><i style="color:#2a8a4a">V</i>Vypínač</button>
   </div>
@@ -288,9 +288,13 @@ function planSVG(o){const{P,s,pal,W,H}=o;let h='',arcs='';
     h+=`<g data-room="${r.id}"><polygon points="${pts}" fill="${isS?pal.sel:pal.room}" stroke="${isS?pal.acc:pal.ink}" stroke-width="${ww}" stroke-linejoin="miter"/>`;
     const sl=slopes(r,Wp);if(sl.length)for(const [thr,op] of [[2,0.22],[1.3,0.3]]){let z='';for(const q of sl){const d=(thr-q.h)/q.t;if(d<=0)continue;const c=clipHP(Wp,p=>d-lineDist(p,q.w));if(c.length>2)z+=`<polygon points="${c.map(v=>P(v).join(',')).join(' ')}"/>`}
       if(z)h+=`<g fill="#2f6db5" opacity="${op}" pointer-events="none">${z}</g>`}
+    for(const op of sharedOps(r,Wp,o.rooms)){const w=wallInfo(Wp,op.wall),A=[w.a[0]+w.d[0]*op.off,w.a[1]+w.d[1]*op.off],B=[A[0]+w.d[0]*op.w,A[1]+w.d[1]*op.w],a=P(A),b=P(B);
+      h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.bg}" stroke-width="${ww+2}"/>`}
     for(const op of r.ops||[]){if(op.wall>=Wp.length)continue;const w=wallInfo(Wp,op.wall),A=[w.a[0]+w.d[0]*op.off,w.a[1]+w.d[1]*op.off],B=[A[0]+w.d[0]*op.w,A[1]+w.d[1]*op.w],a=P(A),b=P(B);
       h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.bg}" stroke-width="${ww+2}"/>`;
-      if(op.t==='o'){h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.ink}" stroke-width="1.5"/>`;
+      if(op.t==='p'){const k=ww/2+1;for(const c of [a,b])h+=`<line x1="${c[0]-w.n[0]*k}" y1="${c[1]-w.n[1]*k}" x2="${c[0]+w.n[0]*k}" y2="${c[1]+w.n[1]*k}" stroke="${pal.ink}" stroke-width="2"/>`;
+        h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.mut}" stroke-width="1" stroke-dasharray="3 3"/>`}
+      else if(op.t==='o'){h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.ink}" stroke-width="1.5"/>`;
         const k=ww/2;h+=`<path d="M${a[0]+w.n[0]*k} ${a[1]+w.n[1]*k}L${b[0]+w.n[0]*k} ${b[1]+w.n[1]*k}M${a[0]-w.n[0]*k} ${a[1]-w.n[1]*k}L${b[0]-w.n[0]*k} ${b[1]-w.n[1]*k}" stroke="${pal.ink}" stroke-width="1"/>`}
       else{const Hh=op.hinge==='R'?B:A,nn=op.out?-1:1,Lw=[Hh[0]+w.n[0]*nn*op.w,Hh[1]+w.n[1]*nn*op.w],hs=P(Hh),os=op.hinge==='R'?a:b,L=P(Lw),rr=op.w*s,
           sw=((L[0]-hs[0])*(os[1]-hs[1])-(L[1]-hs[1])*(os[0]-hs[0]))>0?1:0;
@@ -357,7 +361,8 @@ function up(e){ptr.delete(e.pointerId);if(!drag)return;
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('dblclick',e=>{if(D)return;const g=e.target.closest('[data-room]');if(g)edit(g.dataset.room)});
 
-function renderSel(){const b=$('#selbar'),r=sel&&room(sel);b.hidden=!r;$('.fab').style.display=r?'none':'';if(!r)return;
+function renderSel(){const b=$('#selbar'),r=sel&&room(sel);b.hidden=!r;$('.fab').style.display=r?'none':'';if(!r){b.dataset.k='';return}
+  const key=sel+'|'+(selIt?selIt.k+selIt.i:'');if(b.dataset.k===key&&b.contains(document.activeElement)&&document.activeElement.matches('input'))return;b.dataset.k=key;
   if(selIt&&!itemOf(r,selIt))selIt=null;if(selIt)return itemBar(b,r);
   const st=rstats(r);b.innerHTML=`<b>${esc(r.name)} · ${fmt(st.A,1)} m² · výška ${fmt(r.h)} m${st.sl?` · nad 2 m: ${fmt(st.a2,1)} m²`:''}</b><span class="hint" style="flex:1 1 100%;margin:0">Rozmer zmeníte ťahaním krúžkov na rohoch a stenách.</span><button id="sE" class="pri">Upraviť</button><button id="sR">Otočiť</button><button id="sC">Kopírovať</button><button id="sD">Zmazať</button><button id="sI" style="flex:2 1 60%">+ Okno, dvere, zásuvka, vypínač</button><button id="sK" style="flex:1 1 30%">± Rohy</button>`;
   $('#sK').onclick=()=>startPlace('c',r.id);
@@ -397,24 +402,34 @@ function cornerAt(p){const r=room(PL.t);if(!r)return endPlace();const Wp=wp(r),n
   commit(()=>{const W=Wp.slice();W.splice(i+1,0,q);(r.ops||[]).forEach(mv);(r.el||[]).forEach(mv);if(r.wx)r.wx.splice(i+1,0,r.wx[i]?{...r.wx[i]}:null);setPts(r,W)});toast('Roh pridaný, teraz ho môžete potiahnuť')}
 function setPts(r,W){const mx=Math.min(...W.map(q=>q[0])),my=Math.min(...W.map(q=>q[1]));r.x=r3(mx);r.y=r3(my);r.pts=W.map(q=>[r3(q[0]-mx),r3(q[1]-my)])}
 function placeAt(p){if(PL.k==='c')return cornerAt(p);const nw=nearWall(p,floorRooms(cur));if(!nw||nw.d*V.s>60)return toast('Ťuknite bližšie k stene miestnosti');const r=nw.r,pl=PL;
-  let it,k;if(pl.k==='o'){k='o';it=pl.t==='d'?{t:'d',w:0.9,h:2.0,sill:0}:{t:'o',w:1.2,h:1.4,sill:0.9}}else{k='e';it={t:pl.t,n:pl.t==='sw'?1:2,h:ELT[pl.t].h}}
+  let it,k;if(pl.k==='o'){k='o';it=pl.t==='d'?{t:'d',w:0.9,h:2.0,sill:0}:pl.t==='p'?{t:'p',w:1.0,h:2.1,sill:0}:{t:'o',w:1.2,h:1.4,sill:0.9}}else{k='e';it={t:pl.t,n:pl.t==='sw'?1:2,h:ELT[pl.t].h}}
   fitItem(it,k,nw);let i;commit(()=>{if(k==='o'){r.ops=r.ops||[];r.ops.push(it);i=r.ops.length-1}else{r.el=r.el||[];r.el.push(it);i=r.el.length-1}});
   endPlace();sel=r.id;selIt={k,i};renderPlan()}
 function startPlace(k,t){PL={k,t};if(k==='c'){sel=t;selIt=null;$('#v-plan').classList.add('drawing');$('#placebar').hidden=false;$('#plX').textContent='Hotovo';
     $('#plInfo').textContent='Ťuknite na stenu a pridá sa nový roh, ktorý potom potiahnete. Ťuknutím na existujúci roh ho odoberiete.';renderPlan();return}
   $('#plX').textContent='Zrušiť';sel=null;selIt=null;$('#v-plan').classList.add('drawing');$('#placebar').hidden=false;
-  $('#plInfo').textContent=`Ťuknite na stenu, kam chcete vložiť: ${k==='o'?(t==='d'?'dvere':'okno'):ELT[t].n.toLowerCase()}.`;renderPlan()}
+  $('#plInfo').textContent=`Ťuknite na stenu, kam chcete vložiť: ${k==='o'?OPN[t].toLowerCase():ELT[t].n.toLowerCase()}.${t==='p'?' Priechod otvorí aj stenu susednej miestnosti.':''}`;renderPlan()}
 function endPlace(){PL=null;$('#v-plan').classList.remove('drawing');$('#placebar').hidden=true}
 $('#itemBtn').onclick=()=>{$('#pick').hidden=false};$('#pkX').onclick=()=>{$('#pick').hidden=true};
 document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{$('#pick').hidden=true;const[k,t]=b.dataset.pk.split(':');startPlace(k,t)});
 $('#plX').onclick=()=>{endPlace();renderAll()};
+/* otvory (dvere, priechody) susedných miestností ležiace na stene tejto miestnosti */
+function sharedOps(r,Wp,rooms){const out=[];for(const q of rooms||[]){if(q.id===r.id||q.floor!==r.floor||!(q.ops||[]).length)continue;const Q=wp(q);
+  for(const op of q.ops){if(op.t==='o'||op.wall>=Q.length)continue;const u=wallInfo(Q,op.wall),A=[u.a[0]+u.d[0]*op.off,u.a[1]+u.d[1]*op.off],B=[A[0]+u.d[0]*op.w,A[1]+u.d[1]*op.w];
+    for(let i=0;i<Wp.length;i++){const w=wallInfo(Wp,i);if(Math.abs(w.d[0]*u.d[1]-w.d[1]*u.d[0])>0.02)continue;const da=lineDist(A,w),db=lineDist(B,w);if(Math.abs(da)>0.12||Math.abs(db)>0.12)continue;
+      const ta=(A[0]-w.a[0])*w.d[0]+(A[1]-w.a[1])*w.d[1],tb=(B[0]-w.a[0])*w.d[0]+(B[1]-w.a[1])*w.d[1],s0=Math.max(0,Math.min(ta,tb)),s1=Math.min(w.L,Math.max(ta,tb));
+      if(s1-s0>0.05)out.push({t:'p',wall:i,off:s0,w:s1-s0,h:op.h,sill:op.sill||0,shared:1})}}}return out}
+let itT;const OPN={d:'Dvere',o:'Okno',p:'Priechod'};
 function itemBar(b,r){const it=itemOf(r,selIt),o=selIt.k==='o',f=(k,l,v)=>`<label>${l}<input data-f="${k}" value="${fmt(v)}" inputmode="decimal"></label>`;
-  b.innerHTML=o?`<b>${it.t==='d'?'Dvere':'Okno'} · ${esc(r.name)} · stena ${it.wall+1}</b><label>Typ<select data-f="t"><option value="d" ${it.t==='d'?'selected':''}>Dvere</option><option value="o" ${it.t==='o'?'selected':''}>Okno</option></select></label>${f('w','Šírka (m)',it.w)}${f('h','Výška (m)',it.h)}${f('sill','Parapet (m)',it.sill)}${f('off','Od rohu (m)',it.off)}`
+  b.innerHTML=o?`<b>${OPN[it.t]} · ${esc(r.name)} · stena ${it.wall+1}</b><label>Typ<select data-f="t">${Object.entries(OPN).map(([k,v])=>`<option value="${k}" ${it.t===k?'selected':''}>${v}</option>`).join('')}</select></label>${f('w','Šírka (m)',it.w)}${f('h','Výška (m)',it.h)}${f('sill','Parapet (m)',it.sill)}${f('off','Od rohu (m)',it.off)}`
     :`<b>${ELT[it.t].n} · ${esc(r.name)} · stena ${it.wall+1}</b><label>Typ<select data-f="t">${Object.entries(ELT).map(([k,v])=>`<option value="${k}" ${it.t===k?'selected':''}>${v.n}</option>`).join('')}</select></label><label>Počet<select data-f="n">${[1,2,3,4,5,6].map(n=>`<option ${n===(it.n||1)?'selected':''}>${n}</option>`).join('')}</select></label>${f('h','Výška (m)',it.h)}${f('off','Od rohu (m)',it.off)}`;
   if(o&&it.t==='d')b.innerHTML+=`<button id="iHg" style="flex:1 1 45%">⇆ Pánty ${it.hinge==='R'?'vpravo':'vľavo'}</button><button id="iOut" style="flex:1 1 45%">⇅ Otvára ${it.out?'von':'dnu'}</button>`;
   b.innerHTML+=`<span class="hint" style="flex:1 1 100%;margin:0">Posúvate ho ťahaním prstom po stenách.</span><button id="iD">Zmazať</button><button id="iOk" class="pri">Hotovo</button>`;
-  b.querySelectorAll('[data-f]').forEach(x=>x.onchange=()=>commit(()=>{const k=x.dataset.f;
-    if(k==='t'){if(o&&x.value!==it.t){Object.assign(it,x.value==='d'?{h:2.0,sill:0}:{h:1.4,sill:0.9})}if(!o&&x.value!==it.t)it.h=ELT[x.value].h;it.t=x.value}
+  b.querySelectorAll('input[data-f]').forEach(x=>{x.onfocus=()=>snap();x.oninput=()=>{const k=x.dataset.f,v=num(x.value,NaN);if(!isFinite(v)||v<0)return;it[k]=v;
+    if(k==='w'||k==='off'){const Wp=wp(r);if(it.wall<Wp.length){const L=wallInfo(Wp,it.wall).L;it.w=Math.min(it.w,L);it.off=Math.min(it.off,Math.max(0,L-it.w))}}delete S.sample;save();renderPlan();clearTimeout(itT);itT=setTimeout(build3,400)};
+    x.onblur=()=>{renderSel()};x.onkeydown=e=>{if(e.key==='Enter')x.blur()}});
+  b.querySelectorAll('select[data-f]').forEach(x=>x.onchange=()=>commit(()=>{const k=x.dataset.f;
+    if(k==='t'){if(o&&x.value!==it.t){Object.assign(it,x.value==='o'?{h:1.4,sill:0.9}:{h:2.0,sill:0})}if(!o&&x.value!==it.t)it.h=ELT[x.value].h;it.t=x.value}
     else if(k==='n')it.n=+x.value;else it[k]=Math.max(0,num(x.value,it[k]))}));
   $('#iD').onclick=()=>{const i=selIt.i;commit(()=>{(o?r.ops:r.el).splice(i,1)});selIt=null;renderPlan()};
   $('#iOk').onclick=()=>{selIt=null;renderPlan()};
@@ -437,7 +452,7 @@ function renderE(){
   $('#fWalls').innerHTML='<tr><th>Stena</th><th>Dĺžka (m)</th><th>Uhol (°)</th><th></th></tr>'+E.walls.map((w,i)=>`<tr><td>${i+1}</td><td><input data-w="${i}" data-k="0" value="${fmt(w[0])}" inputmode="decimal"></td><td><input data-w="${i}" data-k="1" value="${String(w[1]).replace('.',',')}" inputmode="decimal"></td><td><button type="button" class="x" data-wx="${i}" aria-label="Odstrániť stenu">×</button></td></tr>`).join('');
   const n=ptsE().length;
   $('#fHs').innerHTML='<tr><th>Stena</th><th>Výška steny (m)</th><th>Šikmina (°)</th></tr>'+Array.from({length:n},(_,i)=>{const x=E.wx[i]||{};return`<tr><td>${i+1}</td><td><input data-hx="${i}" data-k="h" value="${x.h!=null?fmt(x.h):''}" placeholder="—" inputmode="decimal"></td><td><input data-hx="${i}" data-k="a" value="${x.a?String(x.a).replace('.',','):''}" placeholder="—" inputmode="decimal"></td></tr>`}).join('');
-  $('#fOps').innerHTML=E.ops.length?'<tr><th>Typ</th><th>Stena</th><th>Odstup</th><th>Šírka</th><th>Výška</th><th>Parapet</th><th></th></tr>'+E.ops.map((o,i)=>`<tr><td>${o.t==='d'?'Dvere':'Okno'}</td><td><select data-o="${i}" data-k="wall">${Array.from({length:n},(_,j)=>`<option value="${j}" ${j===o.wall?'selected':''}>${j+1}</option>`).join('')}</select></td>${['off','w','h','sill'].map(k=>`<td><input data-o="${i}" data-k="${k}" value="${fmt(o[k])}" inputmode="decimal"></td>`).join('')}<td><button type="button" class="x" data-ox="${i}" aria-label="Odstrániť">×</button></td></tr>`).join(''):'<tr><td class="hint">Zatiaľ žiadne dvere ani okná.</td></tr>';
+  $('#fOps').innerHTML=E.ops.length?'<tr><th>Typ</th><th>Stena</th><th>Odstup</th><th>Šírka</th><th>Výška</th><th>Parapet</th><th></th></tr>'+E.ops.map((o,i)=>`<tr><td>${OPN[o.t]||'Okno'}</td><td><select data-o="${i}" data-k="wall">${Array.from({length:n},(_,j)=>`<option value="${j}" ${j===o.wall?'selected':''}>${j+1}</option>`).join('')}</select></td>${['off','w','h','sill'].map(k=>`<td><input data-o="${i}" data-k="${k}" value="${fmt(o[k])}" inputmode="decimal"></td>`).join('')}<td><button type="button" class="x" data-ox="${i}" aria-label="Odstrániť">×</button></td></tr>`).join(''):'<tr><td class="hint">Zatiaľ žiadne dvere ani okná.</td></tr>';
   prevE()}
 function bbWL(p){const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);return[Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)]}
 function wxE(n){const a=Array.from({length:n},(_,i)=>{const x=E.wx[i];return x&&(x.h!=null||x.a)?{h:x.h??null,a:x.a||0}:null});return a.some(Boolean)?a:undefined}
@@ -602,7 +617,7 @@ function meshes(target,rooms,opt={}){const wallM=new THREE.MeshLambertMaterial({
       const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));geo.computeVertexNormals();g.add(new THREE.Mesh(geo,m))};
     for(let i=0;i<P.length;i++){const w=wallInfo(P,i),own=r.wx&&r.wx[i]&&r.wx[i].h!=null?r.wx[i].h:1e9;
       const top=s=>Math.min(cap,own,ceilAt(r,sl,[w.a[0]+w.d[0]*s,w.a[1]+w.d[1]*s]));
-      const ops=(r.ops||[]).filter(o=>o.wall===i).map(o=>({...o,off:Math.max(0,Math.min(w.L,o.off)),w:Math.max(0,Math.min(w.L-Math.max(0,o.off),o.w))})).sort((x,y)=>x.off-y.off);
+      const ops=(r.ops||[]).concat(sharedOps(r,P,rooms)).filter(o=>o.wall===i).map(o=>({...o,off:Math.max(0,Math.min(w.L,o.off)),w:Math.max(0,Math.min(w.L-Math.max(0,o.off),o.w))})).sort((x,y)=>x.off-y.off);
       const cuts=new Set([0,w.L]);for(const o of ops){cuts.add(o.off);cuts.add(o.off+o.w)}if(sl.length)for(let s=0.2;s<w.L;s+=0.2)cuts.add(r3(s));
       const cs=[...cuts].filter(s=>s>=0&&s<=w.L).sort((a,b)=>a-b);
       for(let k=0;k<cs.length-1;k++){const s0=cs[k],s1=cs[k+1],sm=(s0+s1)/2,t0=top(s0),t1=top(s1),o=ops.find(o=>sm>o.off&&sm<o.off+o.w);
