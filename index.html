@@ -170,7 +170,7 @@ legend{font-weight:600;padding:0 6px}
     </fieldset>
     <fieldset><legend>Dvere a okná</legend>
       <table class="wt" id="fOps"></table>
-      <div class="btns"><button type="button" id="fAddD">+ dvere</button><button type="button" id="fAddO">+ okno</button></div>
+      <div class="btns"><button type="button" id="fAddD">+ dvere</button><button type="button" id="fAddO">+ okno</button><button type="button" id="fAddG">+ brána</button></div>
       <p class="hint">Odstup sa meria od začiatku steny (rohu, z ktorého stena vychádza).</p>
     </fieldset>
     <fieldset><legend>Výšky a šikmý strop</legend>
@@ -196,7 +196,7 @@ legend{font-weight:600;padding:0 6px}
 <div class="sheet" id="pick" hidden><div>
   <h3>Vložiť</h3><p class="hint">Vyberte prvok a potom ťuknite na stenu v pôdoryse. Neskôr ho môžete prstom posúvať po stenách a ťuknutím upraviť.</p>
   <div class="pick">
-    <button data-pk="o:d"><i style="color:var(--mut)">⌒</i>Dvere</button><button data-pk="o:o"><i style="color:var(--mut)">▭</i>Okno</button><button data-pk="o:p"><i style="color:var(--mut)">⊓</i>Priechod</button>
+    <button data-pk="o:d"><i style="color:var(--mut)">⌒</i>Dvere</button><button data-pk="o:o"><i style="color:var(--mut)">▭</i>Okno</button><button data-pk="o:p"><i style="color:var(--mut)">⊓</i>Priechod</button><button data-pk="o:g"><i style="color:var(--mut)">▤</i>Garážová brána</button>
     <button data-pk="e:230"><i style="color:#d0342c">Z</i>Zásuvka 230V</button><button data-pk="e:data"><i style="color:#2f6db5">D</i>Dátová zásuvka</button>
     <button data-pk="e:sw"><i style="color:#2a8a4a">V</i>Vypínač</button><button data-pk="s:s"><i style="color:#a0703c">≡</i>Schody</button>
   </div>
@@ -294,6 +294,13 @@ function planSVG(o){const{P,s,pal,W,H}=o;let h='',arcs='';
       h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.bg}" stroke-width="${ww+2}"/>`;
       if(op.t==='p'){const k=ww/2+1;for(const c of [a,b])h+=`<line x1="${c[0]-w.n[0]*k}" y1="${c[1]-w.n[1]*k}" x2="${c[0]+w.n[0]*k}" y2="${c[1]+w.n[1]*k}" stroke="${pal.ink}" stroke-width="2"/>`;
         h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.mut}" stroke-width="1" stroke-dasharray="3 3"/>`}
+      else if(op.t==='g'){const k=ww/2+1;for(const c of [a,b])h+=`<line x1="${c[0]-w.n[0]*k}" y1="${c[1]-w.n[1]*k}" x2="${c[0]+w.n[0]*k}" y2="${c[1]+w.n[1]*k}" stroke="${pal.ink}" stroke-width="2"/>`;
+        h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.ink}" stroke-width="2.5"/>`;
+        if(op.gk==='kridl'){const nn=op.out?-1:1,hw=op.w/2;for(const [H0,sg] of [[A,1],[B,-1]]){const L=P([H0[0]+w.n[0]*nn*hw,H0[1]+w.n[1]*nn*hw]),hs=P(H0),M=P([A[0]+w.d[0]*hw,A[1]+w.d[1]*hw]),sw=((L[0]-hs[0])*(M[1]-hs[1])-(L[1]-hs[1])*(M[0]-hs[0]))>0?1:0;
+          arcs+=`<path d="M${hs[0]} ${hs[1]}L${L[0]} ${L[1]}A${hw*s} ${hw*s} 0 0 ${sw} ${M[0]} ${M[1]}" fill="none" stroke="${pal.mut}" stroke-width="1.2"/>`}}
+        else if(op.gk!=='posuv'){const dd=Math.min(op.h,op.gk==='vyklop'?op.h*0.7:op.h)*0.5,c1=P([B[0]+w.n[0]*dd,B[1]+w.n[1]*dd]),c0=P([A[0]+w.n[0]*dd,A[1]+w.n[1]*dd]);
+          arcs+=`<path d="M${a[0]} ${a[1]}L${c0[0]} ${c0[1]}L${c1[0]} ${c1[1]}L${b[0]} ${b[1]}" fill="none" stroke="${pal.mut}" stroke-width="1" stroke-dasharray="5 4"/>`}
+        else{const dd=0.12,c0=P([A[0]-w.n[0]*dd+w.d[0]*0,A[1]-w.n[1]*dd]),c1=P([B[0]+w.d[0]*op.w*0.9-w.n[0]*dd,B[1]+w.d[1]*op.w*0.9-w.n[1]*dd]);arcs+=`<line x1="${c0[0]}" y1="${c0[1]}" x2="${c1[0]}" y2="${c1[1]}" stroke="${pal.mut}" stroke-width="2"/>`}}
       else if(op.t==='o'){h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.ink}" stroke-width="1.5"/>`;
         const k=ww/2;h+=`<path d="M${a[0]+w.n[0]*k} ${a[1]+w.n[1]*k}L${b[0]+w.n[0]*k} ${b[1]+w.n[1]*k}M${a[0]-w.n[0]*k} ${a[1]-w.n[1]*k}L${b[0]-w.n[0]*k} ${b[1]-w.n[1]*k}" stroke="${pal.ink}" stroke-width="1"/>`}
       else{const Hh=op.hinge==='R'?B:A,nn=op.out?-1:1,Lw=[Hh[0]+w.n[0]*nn*op.w,Hh[1]+w.n[1]*nn*op.w],hs=P(Hh),os=op.hinge==='R'?a:b,L=P(Lw),rr=op.w*s,
@@ -411,7 +418,7 @@ function cornerAt(p){const r=room(PL.t);if(!r)return endPlace();const Wp=wp(r),n
   commit(()=>{const W=Wp.slice();W.splice(i+1,0,q);(r.ops||[]).forEach(mv);(r.el||[]).forEach(mv);if(r.wx)r.wx.splice(i+1,0,r.wx[i]?{...r.wx[i]}:null);setPts(r,W)});toast('Roh pridaný, teraz ho môžete potiahnuť')}
 function setPts(r,W){const mx=Math.min(...W.map(q=>q[0])),my=Math.min(...W.map(q=>q[1]));r.x=r3(mx);r.y=r3(my);r.pts=W.map(q=>[r3(q[0]-mx),r3(q[1]-my)])}
 function placeAt(p){if(PL.k==='c')return cornerAt(p);if(PL.k==='s')return placeStair(p);const nw=nearWall(p,floorRooms(cur));if(!nw||nw.d*V.s>60)return toast('Ťuknite bližšie k stene miestnosti');const r=nw.r,pl=PL;
-  let it,k;if(pl.k==='o'){k='o';it=pl.t==='d'?{t:'d',w:0.9,h:2.0,sill:0}:pl.t==='p'?{t:'p',w:1.0,h:2.1,sill:0}:{t:'o',w:1.2,h:1.4,sill:0.9}}else{k='e';it={t:pl.t,n:pl.t==='sw'?1:2,h:ELT[pl.t].h}}
+  let it,k;if(pl.k==='o'){k='o';it=pl.t==='d'?{t:'d',w:0.9,h:2.0,sill:0}:pl.t==='p'?{t:'p',w:1.0,h:2.1,sill:0}:pl.t==='g'?{t:'g',w:2.5,h:2.2,sill:0,gk:'sekc'}:{t:'o',w:1.2,h:1.4,sill:0.9}}else{k='e';it={t:pl.t,n:pl.t==='sw'?1:2,h:ELT[pl.t].h}}
   fitItem(it,k,nw);let i;commit(()=>{if(k==='o'){r.ops=r.ops||[];r.ops.push(it);i=r.ops.length-1}else{r.el=r.el||[];r.el.push(it);i=r.el.length-1}});
   endPlace();sel=r.id;selIt={k,i};renderPlan();focusOn(p)}
 function startPlace(k,t){PL={k,t};if(k==='c'){sel=t;selIt=null;$('#v-plan').classList.add('drawing');$('#placebar').hidden=false;$('#plX').textContent='Hotovo';
@@ -428,21 +435,22 @@ function sharedOps(r,Wp,rooms){const out=[];for(const q of rooms||[]){if(q.id===
     for(let i=0;i<Wp.length;i++){const w=wallInfo(Wp,i);if(Math.abs(w.d[0]*u.d[1]-w.d[1]*u.d[0])>0.02)continue;const da=lineDist(A,w),db=lineDist(B,w);if(Math.abs(da)>0.12||Math.abs(db)>0.12)continue;
       const ta=(A[0]-w.a[0])*w.d[0]+(A[1]-w.a[1])*w.d[1],tb=(B[0]-w.a[0])*w.d[0]+(B[1]-w.a[1])*w.d[1],s0=Math.max(0,Math.min(ta,tb)),s1=Math.min(w.L,Math.max(ta,tb));
       if(s1-s0>0.05)out.push({t:'p',wall:i,off:s0,w:s1-s0,h:op.h,sill:op.sill||0,shared:1})}}}return out}
-let itT;const OPN={d:'Dvere',o:'Okno',p:'Priechod'};
+let itT;const OPN={d:'Dvere',o:'Okno',p:'Priechod',g:'Brána'},GK={sekc:'sekcionálna',vyklop:'výklopná',kridl:'dvojkrídlová',posuv:'posuvná'};
 function itemBar(b,r){const it=itemOf(r,selIt),o=selIt.k==='o',f=(k,l,v)=>`<label>${l}<input data-f="${k}" value="${fmt(v)}" inputmode="decimal"></label>`;
   b.innerHTML=o?`<b>${OPN[it.t]} · ${esc(r.name)} · stena ${it.wall+1}</b><label>Typ<select data-f="t">${Object.entries(OPN).map(([k,v])=>`<option value="${k}" ${it.t===k?'selected':''}>${v}</option>`).join('')}</select></label>${f('w','Šírka (m)',it.w)}${f('h','Výška (m)',it.h)}${f('sill','Parapet (m)',it.sill)}${f('off','Od rohu (m)',it.off)}`
     :`<b>${ELT[it.t].n} · ${esc(r.name)} · stena ${it.wall+1}</b><label>Typ<select data-f="t">${Object.entries(ELT).map(([k,v])=>`<option value="${k}" ${it.t===k?'selected':''}>${v.n}</option>`).join('')}</select></label><label>Počet<select data-f="n">${[1,2,3,4,5,6].map(n=>`<option ${n===(it.n||1)?'selected':''}>${n}</option>`).join('')}</select></label>${f('h','Výška (m)',it.h)}${f('off','Od rohu (m)',it.off)}`;
+  if(o&&it.t==='g')b.innerHTML+=`<label style="flex:1 1 45%">Druh brány<select data-f="gk">${Object.entries(GK).map(([k,v])=>`<option value="${k}" ${(it.gk||'sekc')===k?'selected':''}>${v}</option>`).join('')}</select></label>${it.gk==='kridl'?`<button id="iOut" style="flex:1 1 45%">⇅ Otvára ${it.out?'von':'dnu'}</button>`:''}`;
   if(o&&it.t==='d')b.innerHTML+=`<button id="iHg" style="flex:1 1 45%">⇆ Pánty ${it.hinge==='R'?'vpravo':'vľavo'}</button><button id="iOut" style="flex:1 1 45%">⇅ Otvára ${it.out?'von':'dnu'}</button>`;
   b.innerHTML+=`<span class="hint" style="flex:1 1 100%;margin:0">Posúvate ho ťahaním prstom po stenách.</span><button id="iD">Zmazať</button><button id="iOk" class="pri">Hotovo</button>`;
   b.querySelectorAll('input[data-f]').forEach(x=>{x.onfocus=()=>snap();x.oninput=()=>{const k=x.dataset.f,v=num(x.value,NaN);if(!isFinite(v)||v<0)return;it[k]=v;
     if(k==='w'||k==='off'){const Wp=wp(r);if(it.wall<Wp.length){const L=wallInfo(Wp,it.wall).L;it.w=Math.min(it.w,L);it.off=Math.min(it.off,Math.max(0,L-it.w))}}delete S.sample;save();renderPlan();clearTimeout(itT);itT=setTimeout(build3,400)};
     x.onblur=()=>{renderSel()};x.onkeydown=e=>{if(e.key==='Enter')x.blur()}});
   b.querySelectorAll('select[data-f]').forEach(x=>x.onchange=()=>commit(()=>{const k=x.dataset.f;
-    if(k==='t'){if(o&&x.value!==it.t){Object.assign(it,x.value==='o'?{h:1.4,sill:0.9}:{h:2.0,sill:0})}if(!o&&x.value!==it.t)it.h=ELT[x.value].h;it.t=x.value}
-    else if(k==='n')it.n=+x.value;else it[k]=Math.max(0,num(x.value,it[k]))}));
+    if(k==='t'){if(o&&x.value!==it.t){Object.assign(it,x.value==='o'?{h:1.4,sill:0.9}:x.value==='g'?{h:2.2,sill:0,w:Math.max(it.w,2.4),gk:it.gk||'sekc'}:{h:2.0,sill:0})}if(!o&&x.value!==it.t)it.h=ELT[x.value].h;it.t=x.value}
+    else if(k==='n')it.n=+x.value;else if(k==='gk')it.gk=x.value;else it[k]=Math.max(0,num(x.value,it[k]))}));
   $('#iD').onclick=()=>{const i=selIt.i;commit(()=>{(o?r.ops:r.el).splice(i,1)});selIt=null;renderPlan()};
   $('#iOk').onclick=()=>{selIt=null;renderPlan()};
-  if($('#iHg')){$('#iHg').onclick=()=>commit(()=>{it.hinge=it.hinge==='R'?'L':'R'});$('#iOut').onclick=()=>commit(()=>{it.out=!it.out})}}
+  if($('#iHg'))$('#iHg').onclick=()=>commit(()=>{it.hinge=it.hinge==='R'?'L':'R'});if($('#iOut'))$('#iOut').onclick=()=>commit(()=>{it.out=!it.out})}
 function elCounts(rs){const c={'230':0,data:0,sw:0};for(const r of rs)for(const e of r.el||[])c[e.t]=(c[e.t]||0)+(e.n||1);return c}
 function elLine(rs){const c=elCounts(rs);return c['230']||c.data||c.sw?`<br><span class="hint">zásuvky 230V ${c['230']} · dátové ${c.data} · vypínače ${c.sw}</span>`:''}
 
@@ -499,6 +507,7 @@ $('#fRect').onclick=()=>{E.walls=rectW(num($('#fW').value,4),num($('#fL').value,
 $('#fAddW').onclick=()=>{E.walls.push([1,90]);renderE()};
 $('#fRot').onclick=()=>{E.h0=(E.h0+Math.PI/2)%(2*Math.PI);renderE()};
 $('#fAddD').onclick=()=>{E.ops.push({t:'d',wall:0,off:0.3,w:0.9,h:2.0,sill:0});renderE()};
+$('#fAddG').onclick=()=>{E.ops.push({t:'g',wall:0,off:0.3,w:2.5,h:2.2,sill:0,gk:'sekc'});renderE()};
 $('#fAddO').onclick=()=>{E.ops.push({t:'o',wall:0,off:0.5,w:1.2,h:1.4,sill:0.9});renderE()};
 $('#fCancel').onclick=()=>{$('#sheet').hidden=true;E=null};
 $('#rf').onsubmit=e=>{e.preventDefault();const isNew=!E.id;const p=ptsE();if(p.length<3||area(p)<0.05)return toast('Tvar nie je platný: skontrolujte dĺžky a uhly');
@@ -658,13 +667,13 @@ function init3(){if(R3||!window.THREE)return;if(!window.THREE){return}
   c.addEventListener('wheel',e=>{e.preventDefault();orb.r=Math.max(2,Math.min(200,orb.r*(e.deltaY>0?1.1:0.9)));draw3()},{passive:false})}
 function draw3(){if(!R3)return;const{ren,sc,cam}=R3,t=orb.t;cam.position.set(t.x+orb.r*Math.cos(orb.ph)*Math.sin(orb.th),t.y+orb.r*Math.sin(orb.ph),t.z+orb.r*Math.cos(orb.ph)*Math.cos(orb.th));cam.lookAt(t);ren.render(sc,cam)}
 const PASTEL=[0xe9b48f,0x9fbfdc,0xb4cf9f,0xe3c878,0xc2a8d8,0x93cbc4,0xe0a3b0];
-function meshes(target,rooms,opt={}){const wallM=new THREE.MeshLambertMaterial({color:0xf3f3f1,side:THREE.DoubleSide}),glass=new THREE.MeshLambertMaterial({color:0x8fc3e8,transparent:true,opacity:0.45,side:THREE.DoubleSide});
+function meshes(target,rooms,opt={}){const wallM=new THREE.MeshLambertMaterial({color:0xf3f3f1,side:THREE.DoubleSide}),gateM=new THREE.MeshLambertMaterial({color:0x8a9099,side:THREE.DoubleSide}),glass=new THREE.MeshLambertMaterial({color:0x8fc3e8,transparent:true,opacity:0.45,side:THREE.DoubleSide});
   rooms.forEach((r,ri)=>{const f=floorOf(r.floor),y0=f.elev+(r.fo||0),P=wp(r),cap=opt.low?Math.min(1.1,r.h):1e9,sl=slopes(r,P),g=new THREE.Group();g.name=r.name;
     const sh=new THREE.Shape(P.map(q=>new THREE.Vector2(q[0],-q[1])));const fl=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshLambertMaterial({color:r.id===sel?0xff7a40:PASTEL[ri%PASTEL.length],side:THREE.DoubleSide}));
     fl.rotation.x=-Math.PI/2;fl.position.y=y0+0.002;g.add(fl);
     /* hranol steny od s0 po s1 s premenlivou spodnou (b) a hornou (t) hranou */
     const prism=(w,s0,s1,b0,b1,t0,t1,m)=>{t0=Math.max(t0,b0);t1=Math.max(t1,b1);if(s1-s0<0.003||(t0-b0<0.003&&t1-b1<0.003))return;
-      const T=m===glass?0.01:0.05,S=[s0,s1],B=[b0,b1],Tp=[t0,t1];
+      const T=m===glass?0.01:m===gateM?0.02:0.05,S=[s0,s1],B=[b0,b1],Tp=[t0,t1];
       const v=(si,k,top)=>[w.a[0]+w.d[0]*S[si]+w.n[0]*(k?T:-T),y0+(top?Tp[si]:B[si]),w.a[1]+w.d[1]*S[si]+w.n[1]*(k?T:-T)];
       const Q=[[[0,0,0],[1,0,0],[1,0,1],[0,0,1]],[[0,1,0],[0,1,1],[1,1,1],[1,1,0]],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]],[[0,0,0],[0,0,1],[0,1,1],[0,1,0]],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]];
       const arr=[];for(const q of Q){const c=q.map(x=>v(...x));for(const t of [c[0],c[1],c[2],c[0],c[2],c[3]])arr.push(...t)}
@@ -677,7 +686,7 @@ function meshes(target,rooms,opt={}){const wallM=new THREE.MeshLambertMaterial({
       for(let k=0;k<cs.length-1;k++){const s0=cs[k],s1=cs[k+1],sm=(s0+s1)/2,t0=top(s0),t1=top(s1),o=ops.find(o=>sm>o.off&&sm<o.off+o.w);
         if(!o){prism(w,s0,s1,0,0,t0,t1,wallM);continue}
         const a=o.sill,b=o.sill+o.h;prism(w,s0,s1,0,0,Math.min(a,t0),Math.min(a,t1),wallM);prism(w,s0,s1,Math.min(b,t0),Math.min(b,t1),t0,t1,wallM);
-        if(o.t==='o')prism(w,s0,s1,Math.min(a,t0),Math.min(a,t1),Math.min(b,t0),Math.min(b,t1),glass)}}
+        if(o.t==='o'||(o.t==='g'&&!o.shared))prism(w,s0,s1,Math.min(a,t0),Math.min(a,t1),Math.min(b,t0),Math.min(b,t1),o.t==='g'?gateM:glass)}}
     for(const el of r.el||[]){if(el.wall>=P.length)continue;const w=wallInfo(P,el.wall),n=el.n||1,et=ELT[el.t]||ELT['230'];
       const bx=new THREE.Mesh(new THREE.BoxGeometry(0.08*n,0.08,0.02),new THREE.MeshLambertMaterial({color:et.col}));
       bx.position.set(w.a[0]+w.d[0]*el.off+w.n[0]*0.06,y0+el.h,w.a[1]+w.d[1]*el.off+w.n[1]*0.06);bx.rotation.y=-Math.atan2(w.d[1],w.d[0]);g.add(bx)}
