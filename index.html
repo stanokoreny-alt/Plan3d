@@ -194,11 +194,11 @@ legend{font-weight:600;padding:0 6px}
   <div class="bot" id="arBot"><button id="arUndo">Späť</button><button id="arX">Zrušiť</button><button id="arOk" class="pri">Hotovo</button></div>
 </div>
 <div class="sheet" id="pick" hidden><div>
-  <h3>Vložiť do steny</h3><p class="hint">Vyberte prvok a potom ťuknite na stenu v pôdoryse. Neskôr ho môžete prstom posúvať po stenách a ťuknutím upraviť.</p>
+  <h3>Vložiť</h3><p class="hint">Vyberte prvok a potom ťuknite na stenu v pôdoryse. Neskôr ho môžete prstom posúvať po stenách a ťuknutím upraviť.</p>
   <div class="pick">
     <button data-pk="o:d"><i style="color:var(--mut)">⌒</i>Dvere</button><button data-pk="o:o"><i style="color:var(--mut)">▭</i>Okno</button><button data-pk="o:p"><i style="color:var(--mut)">⊓</i>Priechod</button>
     <button data-pk="e:230"><i style="color:#d0342c">Z</i>Zásuvka 230V</button><button data-pk="e:data"><i style="color:#2f6db5">D</i>Dátová zásuvka</button>
-    <button data-pk="e:sw"><i style="color:#2a8a4a">V</i>Vypínač</button>
+    <button data-pk="e:sw"><i style="color:#2a8a4a">V</i>Vypínač</button><button data-pk="s:s"><i style="color:#a0703c">≡</i>Schody</button>
   </div>
   <div class="acts"><button type="button" id="pkX" class="ghost">Zrušiť</button></div>
 </div></div>
@@ -311,7 +311,7 @@ function planSVG(o){const{P,s,pal,W,H}=o;let h='',arcs='';
 const floorRooms=f=>S.rooms.filter(r=>r.floor===f);
 function ghostRooms(){const f=floorOf(cur),below=S.floors.filter(x=>x.elev<f.elev).sort((a,b)=>b.elev-a.elev)[0];return below?floorRooms(below.id):[]}
 function renderPlan(){if(tab!=='plan')return;const bb=svg.getBoundingClientRect(),W=bb.width,H=bb.height;
-  svg.innerHTML=planSVG({P:q=>[q[0]*V.s+V.ox,q[1]*V.s+V.oy],s:V.s,pal:PAL,W,H,grid:1,rooms:floorRooms(cur),ghost:ghostRooms(),sel});
+  const PP=q=>[q[0]*V.s+V.ox,q[1]*V.s+V.oy];svg.innerHTML=planSVG({P:PP,s:V.s,pal:PAL,W,H,grid:1,rooms:floorRooms(cur),ghost:ghostRooms(),sel})+stairsSVG(PP,stairsBelow(),PAL,1)+stairsSVG(PP,floorStairs(cur),PAL,0,selSt);
   if(!floorRooms(cur).length&&!D)svg.innerHTML+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">Nakreslite ju prstom alebo dajte + Miestnosť</text>`;
   if(D)svg.innerHTML+=drawOverlay();
   else{if(sel&&room(sel)&&room(sel).floor===cur&&!selIt)svg.innerHTML+=handles(room(sel));svg.innerHTML+=itemHits()}
@@ -335,8 +335,11 @@ svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);const 
   if(D){if(ptr.size>2)return;drag={t:'draw'};D.cur=drawPt(ptr.get(e.pointerId));renderPlan();return}
   const g=e.target.closest('[data-room]'),p=ptr.get(e.pointerId),hd=e.target.closest('[data-hv],[data-hw]'),it=e.target.closest('[data-it]');
   if(PL&&!(PL.k==='c'&&hd)){drag={t:'place',s:p,moved:0};return}
+  const stg=e.target.closest('[data-st]');
+  if(stg&&!D){const st=stair(stg.dataset.st);selSt=st.id;sel=null;selIt=null;drag={t:'stair',id:st.id,s:p,o:[st.x,st.y],snap:JSON.stringify(S),moved:0};renderPlan();return}
   if(it){const[k,rid,i]=it.dataset.it.split('|');sel=rid;selIt={k,i:+i};drag={t:'item',k,id:rid,i:+i,s:p,snap:JSON.stringify(S),moved:0};renderPlan();return}
   if(hd&&sel&&room(sel)){const r=room(sel),v=hd.dataset.hv!=null;drag={t:v?'vert':'wall',i:+(v?hd.dataset.hv:hd.dataset.hw),id:r.id,s:p,W0:wp(r),snap:JSON.stringify(S),moved:0};return}
+  if(g)selSt=null;
   if(g){const r=room(g.dataset.room);sel=r.id;selIt=null;drag={t:'room',id:r.id,s:p,o:[r.x,r.y],snap:JSON.stringify(S),moved:0};renderPlan()}
   else drag={t:'pan',s:p,o:[V.ox,V.oy],moved:0}});
 svg.addEventListener('pointermove',e=>{if(D&&!ptr.size&&e.pointerType==='mouse'){const b=svg.getBoundingClientRect();D.cur=drawPt([e.clientX-b.left,e.clientY-b.top]);renderPlan();return}
@@ -348,20 +351,26 @@ svg.addEventListener('pointermove',e=>{if(D&&!ptr.size&&e.pointerType==='mouse')
   if(drag.t==='pan'){V.ox=drag.o[0]+dx;V.oy=drag.o[1]+dy;renderPlan()}
   else if(drag.t==='room'){const r=room(drag.id);[r.x,r.y]=snapPos(r,drag.o[0]+dx/V.s,drag.o[1]+dy/V.s);renderPlan()}
   else if(drag.t==='vert'||drag.t==='wall')reshape(drag,dx/V.s,dy/V.s)
-  else if(drag.t==='item')moveItem(drag,[(p[0]-V.ox)/V.s,(p[1]-V.oy)/V.s])});
+  else if(drag.t==='item')moveItem(drag,[(p[0]-V.ox)/V.s,(p[1]-V.oy)/V.s])
+  else if(drag.t==='stair'){const st=stair(drag.id);st.x=r3(drag.o[0]+Math.round(dx/V.s*20)/20);st.y=r3(drag.o[1]+Math.round(dy/V.s*20)/20);renderPlan()}});
 function up(e){ptr.delete(e.pointerId);if(!drag)return;
   if(drag.t==='draw'){drag=null;if(D&&D.cur&&e.type==='pointerup')addPt(e.pointerType==='mouse');else if(D){D.cur=null;renderPlan()}return}
   if((drag.t==='vert'||drag.t==='wall')&&!drag.moved&&PL&&PL.k==='c'&&e.type==='pointerup'){placeAt([(drag.s[0]-V.ox)/V.s,(drag.s[1]-V.oy)/V.s]);drag=null;return}
   if(drag.t==='place'&&!drag.moved&&e.type==='pointerup')placeAt([(drag.s[0]-V.ox)/V.s,(drag.s[1]-V.oy)/V.s]);
+  if(drag.t==='stair'&&drag.moved){hist.push(drag.snap);delete S.sample;save();build3()}
+  if(drag.t==='stair'&&!drag.moved&&stair(drag.id))focusOn(...stairC(stair(drag.id)));
+  if(drag.t==='item'&&!drag.moved&&sel&&room(sel)){const r=room(sel),it=itemOf(r,selIt),Wp=wp(r);if(it&&it.wall<Wp.length){const w=wallInfo(Wp,it.wall);focusOn([w.a[0]+w.d[0]*it.off,w.a[1]+w.d[1]*it.off])}}
   if(drag.t==='item'&&drag.moved){hist.push(drag.snap);delete S.sample;save();build3();renderSel()}
   if((drag.t==='room'||drag.t==='vert'||drag.t==='wall')&&drag.moved){hist.push(drag.snap);delete S.sample;save();build3();if(drag.t!=='room')renderAll()}
-  if(drag.t==='pan'&&!drag.moved&&sel){sel=null;selIt=null;renderPlan()}
+  if(drag.t==='pan'&&!drag.moved&&(sel||selSt)){sel=null;selIt=null;selSt=null;renderPlan()}
   if(drag.t==='pinch'&&ptr.size===1){const[k,p]=[...ptr.entries()][0];drag={t:'pan',s:p,o:[V.ox,V.oy],moved:1};return}
   if(!ptr.size)drag=null}
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('dblclick',e=>{if(D)return;const g=e.target.closest('[data-room]');if(g)edit(g.dataset.room)});
 
-function renderSel(){const b=$('#selbar'),r=sel&&room(sel);b.hidden=!r;$('.fab').style.display=r?'none':'';if(!r){b.dataset.k='';return}
+function renderSel(){const b=$('#selbar');if(selSt&&!stair(selSt))selSt=null;
+  if(selSt){b.hidden=false;$('.fab').style.display='none';const key='st|'+selSt;if(b.dataset.k===key&&b.contains(document.activeElement)&&document.activeElement.matches('input'))return;b.dataset.k=key;return stairBar(b,stair(selSt))}
+  const r=sel&&room(sel);b.hidden=!r;$('.fab').style.display=r?'none':'';if(!r){b.dataset.k='';return}
   const key=sel+'|'+(selIt?selIt.k+selIt.i:'');if(b.dataset.k===key&&b.contains(document.activeElement)&&document.activeElement.matches('input'))return;b.dataset.k=key;
   if(selIt&&!itemOf(r,selIt))selIt=null;if(selIt)return itemBar(b,r);
   const st=rstats(r);b.innerHTML=`<b>${esc(r.name)} · ${fmt(st.A,1)} m² · výška ${fmt(r.h)} m${st.sl?` · nad 2 m: ${fmt(st.a2,1)} m²`:''}</b><span class="hint" style="flex:1 1 100%;margin:0">Rozmer zmeníte ťahaním krúžkov na rohoch a stenách.</span><button id="sE" class="pri">Upraviť</button><button id="sR">Otočiť</button><button id="sC">Kopírovať</button><button id="sD">Zmazať</button><button id="sI" style="flex:2 1 60%">+ Okno, dvere, zásuvka, vypínač</button><button id="sK" style="flex:1 1 30%">± Rohy</button>`;
@@ -401,14 +410,14 @@ function cornerAt(p){const r=room(PL.t);if(!r)return endPlace();const Wp=wp(r),n
   const mv=it=>{if(it.wall>i)it.wall++;else if(it.wall===i&&it.off>=t-0.01){it.wall=i+1;it.off=r3(it.off-t)}};
   commit(()=>{const W=Wp.slice();W.splice(i+1,0,q);(r.ops||[]).forEach(mv);(r.el||[]).forEach(mv);if(r.wx)r.wx.splice(i+1,0,r.wx[i]?{...r.wx[i]}:null);setPts(r,W)});toast('Roh pridaný, teraz ho môžete potiahnuť')}
 function setPts(r,W){const mx=Math.min(...W.map(q=>q[0])),my=Math.min(...W.map(q=>q[1]));r.x=r3(mx);r.y=r3(my);r.pts=W.map(q=>[r3(q[0]-mx),r3(q[1]-my)])}
-function placeAt(p){if(PL.k==='c')return cornerAt(p);const nw=nearWall(p,floorRooms(cur));if(!nw||nw.d*V.s>60)return toast('Ťuknite bližšie k stene miestnosti');const r=nw.r,pl=PL;
+function placeAt(p){if(PL.k==='c')return cornerAt(p);if(PL.k==='s')return placeStair(p);const nw=nearWall(p,floorRooms(cur));if(!nw||nw.d*V.s>60)return toast('Ťuknite bližšie k stene miestnosti');const r=nw.r,pl=PL;
   let it,k;if(pl.k==='o'){k='o';it=pl.t==='d'?{t:'d',w:0.9,h:2.0,sill:0}:pl.t==='p'?{t:'p',w:1.0,h:2.1,sill:0}:{t:'o',w:1.2,h:1.4,sill:0.9}}else{k='e';it={t:pl.t,n:pl.t==='sw'?1:2,h:ELT[pl.t].h}}
   fitItem(it,k,nw);let i;commit(()=>{if(k==='o'){r.ops=r.ops||[];r.ops.push(it);i=r.ops.length-1}else{r.el=r.el||[];r.el.push(it);i=r.el.length-1}});
-  endPlace();sel=r.id;selIt={k,i};renderPlan()}
+  endPlace();sel=r.id;selIt={k,i};renderPlan();focusOn(p)}
 function startPlace(k,t){PL={k,t};if(k==='c'){sel=t;selIt=null;$('#v-plan').classList.add('drawing');$('#placebar').hidden=false;$('#plX').textContent='Hotovo';
     $('#plInfo').textContent='Ťuknite na stenu a pridá sa nový roh, ktorý potom potiahnete. Ťuknutím na existujúci roh ho odoberiete.';renderPlan();return}
   $('#plX').textContent='Zrušiť';sel=null;selIt=null;$('#v-plan').classList.add('drawing');$('#placebar').hidden=false;
-  $('#plInfo').textContent=`Ťuknite na stenu, kam chcete vložiť: ${k==='o'?OPN[t].toLowerCase():ELT[t].n.toLowerCase()}.${t==='p'?' Priechod otvorí aj stenu susednej miestnosti.':''}`;renderPlan()}
+  $('#plInfo').textContent=k==='s'?'Ťuknite na miesto, kde schody začínajú (prvý stupeň). Potom ich môžete posúvať, otáčať a upraviť.':`Ťuknite na stenu, kam chcete vložiť: ${k==='o'?OPN[t].toLowerCase():ELT[t].n.toLowerCase()}.${t==='p'?' Priechod otvorí aj stenu susednej miestnosti.':''}`;renderPlan()}
 function endPlace(){PL=null;$('#v-plan').classList.remove('drawing');$('#placebar').hidden=true}
 $('#itemBtn').onclick=()=>{$('#pick').hidden=false};$('#pkX').onclick=()=>{$('#pick').hidden=true};
 document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{$('#pick').hidden=true;const[k,t]=b.dataset.pk.split(':');startPlace(k,t)});
@@ -498,6 +507,51 @@ $('#rf').onsubmit=e=>{e.preventDefault();const isNew=!E.id;const p=ptsE();if(p.l
   if(d.floor!==cur){cur=d.floor;renderAll()}$('#sheet').hidden=true;E=null;if(tab==='plan'&&(isNew||!svg.querySelector('[data-room="'+sel+'"]')))fitView()};
 $('#addBtn').onclick=()=>edit(null);
 
+/* ---------- schody ---------- */
+let selSt=null;const STT={straight:'Rovné',L:'Do L',U:'Do U',spiral:'Točité'};
+const stair=id=>(S.stairs||[]).find(x=>x.id===id);
+const floorStairs=f=>(S.stairs||[]).filter(x=>x.floor===f);
+function stairsBelow(){const f=floorOf(cur),b=S.floors.filter(x=>x.elev<f.elev).sort((a,c)=>c.elev-a.elev)[0];return b?floorStairs(b.id):[]}
+function stairSteps(st){const w=st.w,d=st.d,n=Math.max(2,Math.round(st.n)),P=[],g=st.turn==='L'?-1:1,q=(x0,y0,x1,y1)=>[[Math.min(x0,x1),y0],[Math.max(x0,x1),y0],[Math.max(x0,x1),y1],[Math.min(x0,x1),y1]];
+  if(st.type==='L'){const n1=Math.floor((n-1)/2),n2=n-1-n1;for(let k=0;k<n1;k++)P.push(q(0,k*d,w,(k+1)*d));P.push(q(0,n1*d,w,n1*d+w));
+    for(let k=0;k<n2;k++)P.push(g>0?q(w+k*d,n1*d,w+(k+1)*d,n1*d+w):q(-k*d,n1*d,-(k+1)*d,n1*d+w))}
+  else if(st.type==='U'){const n1=Math.floor((n-1)/2),n2=n-1-n1;for(let k=0;k<n1;k++)P.push(q(0,k*d,w,(k+1)*d));P.push(q(0,n1*d,g>0?2*w+0.05:-w-0.05,n1*d+w));
+    const x0=g>0?w+0.05:-0.05,x1=g>0?2*w+0.05:-w-0.05;for(let k=0;k<n2;k++)P.push(q(x0,n1*d-(k+1)*d,x1,n1*d-k*d))}
+  else if(st.type==='spiral'){const R=w+0.1,r0=0.1,tot=Math.min(Math.PI*1.9,n*Math.PI/8),a=tot/n,c=[R,R];
+    for(let k=0;k<n;k++){const t0=g*(k*a-Math.PI/2),t1=g*((k+1)*a-Math.PI/2),pt=(r,t)=>[c[0]+r*Math.cos(t),c[1]+r*Math.sin(t)],pp=[pt(r0,t0)];for(let j=0;j<=4;j++)pp.push(pt(R,t0+(t1-t0)*j/4));pp.push(pt(r0,t1));P.push(pp)}}
+  else for(let k=0;k<n;k++)P.push(q(0,k*d,w,(k+1)*d));
+  const rr=(st.rot||0)*Math.PI/180,cs=Math.cos(rr),sn=Math.sin(rr);return P.map(p=>p.map(v=>[st.x+v[0]*cs-v[1]*sn,st.y+v[0]*sn+v[1]*cs]))}
+function stairsSVG(P,list,pal,ghost,selId){let h='';for(const st of list){const S2=stairSteps(st),on=st.id===selId;
+    h+=`<g ${ghost?'pointer-events="none" opacity=".5"':`data-st="${st.id}"`}>`;
+    for(const p of S2)h+=`<polygon points="${p.map(v=>P(v).join(',')).join(' ')}" fill="${ghost?'none':on?pal.sel:pal.bg}" stroke="${on?pal.acc:pal.ink}" stroke-width="${on?2:1}" ${ghost?'stroke-dasharray="5 4"':''}/>`;
+    if(!ghost){const C=S2.map(p=>P([p.reduce((a,v)=>a+v[0],0)/p.length,p.reduce((a,v)=>a+v[1],0)/p.length])),l=C[C.length-1],m=C[C.length-2]||C[0],an=Math.atan2(l[1]-m[1],l[0]-m[0]);
+      h+=`<polyline points="${C.map(v=>v.join(',')).join(' ')}" fill="none" stroke="${pal.acc}" stroke-width="1.8"/><circle cx="${C[0][0]}" cy="${C[0][1]}" r="3.5" fill="${pal.acc}"/>`;
+      h+=`<path d="M${l[0]} ${l[1]}l${-9*Math.cos(an-0.45)} ${-9*Math.sin(an-0.45)}M${l[0]} ${l[1]}l${-9*Math.cos(an+0.45)} ${-9*Math.sin(an+0.45)}" stroke="${pal.acc}" stroke-width="1.8"/>`}
+    h+='</g>'}return h}
+function defStairH(){const f=floorOf(cur),up=S.floors.filter(x=>x.elev>f.elev).sort((a,b)=>a.elev-b.elev)[0];return up?r3(up.elev-f.elev):2.9}
+/* posunie pohľad, aby bol bod viditeľný nad lištou */
+function focusOn(w,w2){requestAnimationFrame(()=>{const b=$('#selbar'),sb=svg.getBoundingClientRect();if(b.hidden)return;const top=b.getBoundingClientRect().top-sb.top-20,lo=60;
+  const y0=w[1]*V.s+V.oy,y1=(w2?w2[1]:w[1])*V.s+V.oy;let dy=0;if(y1>top)dy=top-y1;if(y0+dy<lo)dy=lo-y0;if(dy){V.oy+=dy;renderPlan()}})}
+function stairC(st){const p=stairSteps(st).flat(),x=p.reduce((a,v)=>a+v[0],0)/p.length;return[[x,Math.min(...p.map(v=>v[1]))],[x,Math.max(...p.map(v=>v[1]))]]}
+function placeStair(p){const h=defStairH(),id=uid();commit(()=>{S.stairs=S.stairs||[];S.stairs.push({id,floor:cur,x:R5(p[0]),y:R5(p[1]),rot:0,type:'straight',w:0.9,d:0.27,n:Math.max(3,Math.round(h/0.175)),h,turn:'R'})});endPlace();selSt=id;sel=null;renderPlan();focusOn(...stairC(stair(id)))}
+function stairBar(b,st){const f=(k,l,v,dec)=>`<label>${l}<input data-sf="${k}" value="${dec===0?v:fmt(v)}" inputmode="decimal"></label>`,rise=st.h/st.n;
+  b.innerHTML=`<b>Schody ${STT[st.type].toLowerCase()} · ${st.n} stupňov · výška stupňa ${fmt(rise*100,1)} cm${st.type!=='spiral'?` · dĺžka ramena ${fmt(st.type==='straight'?st.n*st.d:Math.floor((st.n-1)/2)*st.d)} m`:''}</b>
+  <label>Typ<select data-sf="type">${Object.entries(STT).map(([k,v])=>`<option value="${k}" ${st.type===k?'selected':''}>${v}</option>`).join('')}</select></label>
+  ${st.type!=='straight'?`<label>Zatáča<select data-sf="turn"><option value="R" ${st.turn!=='L'?'selected':''}>vpravo</option><option value="L" ${st.turn==='L'?'selected':''}>vľavo</option></select></label>`:''}
+  ${f('w','Šírka (m)',st.w)}${f('n','Stupne',st.n,0)}${st.type!=='spiral'?f('d','Hĺbka stupňa (m)',st.d):''}${f('h','Výška spolu (m)',st.h)}
+  <span class="hint" style="flex:1 1 100%;margin:0">Bodka = prvý stupeň, šípka = smer hore. Posúvate ich ťahaním.${rise>0.19?' Stupne sú dosť vysoké, pridajte stupeň.':''}</span>
+  <button id="stR">↻ Otočiť</button><button id="stD">Zmazať</button><button id="stOk" class="pri">Hotovo</button>`;
+  b.querySelectorAll('input[data-sf]').forEach(x=>{x.onfocus=()=>snap();x.oninput=()=>{const k=x.dataset.sf,v=num(x.value,NaN);if(!isFinite(v)||v<=0)return;st[k]=k==='n'?Math.max(2,Math.min(40,Math.round(v))):Math.min(k==='h'?10:5,v);delete S.sample;save();renderPlan();clearTimeout(itT);itT=setTimeout(build3,400)};
+    x.onblur=()=>{b.dataset.k='';renderSel()};x.onkeydown=e=>{if(e.key==='Enter')x.blur()}});
+  b.querySelectorAll('select[data-sf]').forEach(x=>x.onchange=()=>{commit(()=>{st[x.dataset.sf]=x.value});focusOn(...stairC(st))});
+  $('#stR').onclick=()=>{commit(()=>{st.rot=((st.rot||0)+90)%360});focusOn(...stairC(st))};
+  $('#stD').onclick=()=>{commit(()=>{S.stairs=S.stairs.filter(x=>x.id!==st.id)});selSt=null;renderPlan()};
+  $('#stOk').onclick=()=>{selSt=null;renderPlan()}}
+function stairMeshes(target,list){const m=new THREE.MeshLambertMaterial({color:0xc9a27a});
+  for(const st of list){const y0=floorOf(st.floor).elev,steps=stairSteps(st),rise=st.h/Math.max(2,Math.round(st.n)),g=new THREE.Group();g.name='Schody';
+    steps.forEach((p,k)=>{const sh=new THREE.Shape(p.map(v=>new THREE.Vector2(v[0],-v[1]))),geo=new THREE.ExtrudeGeometry(sh,{depth:(k+1)*rise,bevelEnabled:false}),me=new THREE.Mesh(geo,m);me.rotation.x=-Math.PI/2;me.position.y=y0;g.add(me)});
+    target.add(g)}}
+
 /* ---------- šikmý strop ---------- */
 function lineDist(p,w){return(p[0]-w.a[0])*w.n[0]+(p[1]-w.a[1])*w.n[1]}
 function slopes(r,P){const o=[];(r.wx||[]).forEach((x,i)=>{if(x&&x.a>0&&x.h!=null&&x.h<r.h&&i<P.length)o.push({i,h:x.h,t:Math.tan(Math.min(80,x.a)*Math.PI/180),w:wallInfo(P,i)})});return o}
@@ -582,7 +636,7 @@ function renderList(){const el=$('#v-list');let tot=0,vol=0,h='';
   el.innerHTML=`<h2>${esc(S.name)}</h2>${S.sample?'<p class="hint">Ukážkové údaje. Začnite vlastný dom v záložke Súbory → Nový prázdny projekt.</p>':''}<div class="tot"><div class="acc"><b>${fmt(tot,1)} m²</b>podlahová plocha</div><div><b>${S.rooms.length}</b>miestností</div>${(c=>c['230']+c.data+c.sw?`<div><b>${c['230']}</b>zásuviek 230V</div><div><b>${c.data}</b>dátových</div><div><b>${c.sw}</b>vypínačov</div>`:'')(elCounts(S.rooms))}<div><b>${fmt(vol,0)} m³</b>objem</div></div>`+h;
   el.querySelectorAll('[data-r]').forEach(t=>t.onclick=()=>{const r=room(t.dataset.r);cur=r.floor;sel=r.id;chips();show('plan')});
   el.querySelectorAll('[data-fe]').forEach(b=>b.onclick=async()=>{const f=floorOf(b.dataset.fe);const v=await ask('Upraviť podlažie','',[{label:'Názov',value:f.name},{label:'Výška podlahy (m)',value:fmt(f.elev),num:1}],'Uložiť');if(v)commit(()=>{f.name=v[0]||f.name;f.elev=num(v[1],f.elev)})});
-  el.querySelectorAll('[data-fd]').forEach(b=>b.onclick=async()=>{const f=floorOf(b.dataset.fd),n=floorRooms(f.id).length;if(await ask('Zmazať podlažie?',`„${f.name}“ aj s ${n} miestnosťami. Vrátiť sa dá tlačidlom Späť.`,[],'Zmazať')){commit(()=>{S.floors=S.floors.filter(x=>x.id!==f.id);S.rooms=S.rooms.filter(r=>r.floor!==f.id)});if(cur===f.id)cur=S.floors[0].id;renderAll()}})}
+  el.querySelectorAll('[data-fd]').forEach(b=>b.onclick=async()=>{const f=floorOf(b.dataset.fd),n=floorRooms(f.id).length;if(await ask('Zmazať podlažie?',`„${f.name}“ aj s ${n} miestnosťami. Vrátiť sa dá tlačidlom Späť.`,[],'Zmazať')){commit(()=>{S.floors=S.floors.filter(x=>x.id!==f.id);S.rooms=S.rooms.filter(r=>r.floor!==f.id);if(S.stairs)S.stairs=S.stairs.filter(x=>x.floor!==f.id)});if(cur===f.id)cur=S.floors[0].id;renderAll()}})}
 
 /* ---------- 3D ---------- */
 let R3=null,all3=true,low=false;const orb={th:-0.7,ph:0.95,r:18,t:null};
@@ -629,7 +683,7 @@ function meshes(target,rooms,opt={}){const wallM=new THREE.MeshLambertMaterial({
       bx.position.set(w.a[0]+w.d[0]*el.off+w.n[0]*0.06,y0+el.h,w.a[1]+w.d[1]*el.off+w.n[1]*0.06);bx.rotation.y=-Math.atan2(w.d[1],w.d[0]);g.add(bx)}
     target.add(g)})}
 function build3(){if(!R3||tab!=='d3')return;const{grp,sc}=R3;grp.children.slice().forEach(c=>{grp.remove(c);c.traverse(o=>{if(o.geometry)o.geometry.dispose()})});
-  const rs=all3?S.rooms:floorRooms(cur);meshes(grp,rs,{low});
+  const rs=all3?S.rooms:floorRooms(cur);meshes(grp,rs,{low});stairMeshes(grp,all3?(S.stairs||[]):floorStairs(cur));
   sc.background=new THREE.Color(getComputedStyle(document.body).backgroundColor);
   if(!orb.fitted){fit3();orb.fitted=1}draw3()}
 function fit3(){const rs=all3?S.rooms:floorRooms(cur),b=bounds(rs);orb.t.set((b[0]+b[2])/2,0.5,(b[1]+b[3])/2);const bb=R3.c.getBoundingClientRect(),asp=(bb.width||1)/(bb.height||1);orb.r=Math.max(6,Math.hypot(b[2]-b[0],b[3]-b[1])*1.7/Math.min(1,asp*1.3));orb.th=-0.7;orb.ph=0.95;draw3()}
@@ -642,14 +696,14 @@ async function saveFile(name,data){
   if(DL){try{await DL.save({filename:name,data});toast('Uložené: '+name)}catch(e){toast(e&&e.code==='rejected_extension'?'Tento formát tu nie je povolený, skúste iný':e&&e.code==='declined'?'Uloženie zrušené':'Uloženie sa nepodarilo ('+(e&&e.code||'chyba')+')')}return}
   try{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Sťahujem '+name)}catch(e){toast('Sťahovanie tu nie je dostupné')}}
 function exportSVG(){const fl=floorOf(cur),rs=floorRooms(cur),b=bounds(rs),s=60,pad=50,W=(b[2]-b[0])*s+pad*2,H=(b[3]-b[1])*s+pad*2+40;
-  const body=planSVG({P:q=>[(q[0]-b[0])*s+pad,(q[1]-b[1])*s+pad+40],s,pal:PALX,W,H,rooms:rs,sel:null});
+  const EP=q=>[(q[0]-b[0])*s+pad,(q[1]-b[1])*s+pad+40],body=planSVG({P:EP,s,pal:PALX,W,H,rooms:rs,sel:null})+stairsSVG(EP,floorStairs(cur),PALX,0);
   const tot=rs.reduce((a,r)=>a+area(r.pts),0);
   return`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Arial,sans-serif"><rect width="100%" height="100%" fill="#fff"/><text x="${pad}" y="34" font-size="22" font-weight="700" fill="#16181b">${esc(S.name)} – ${esc(fl.name)}</text><text x="${W-pad}" y="34" font-size="15" fill="#646a72" text-anchor="end">${fmt(tot,1)} m²</text>${body}</svg>`}
 $('#xSvg').onclick=()=>saveFile(fname('svg'),new Blob([exportSVG()],{type:'image/svg+xml'}));
 $('#xPng').onclick=()=>{const sv=exportSVG(),u=URL.createObjectURL(new Blob([sv],{type:'image/svg+xml'})),im=new Image();
   im.onload=()=>{const k=2,c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;const x=c.getContext('2d');x.scale(k,k);x.drawImage(im,0,0);URL.revokeObjectURL(u);
     c.toBlob(b=>b?saveFile(fname('png'),b):toast('PNG sa nepodarilo vytvoriť'),'image/png')};im.onerror=()=>toast('PNG sa nepodarilo vytvoriť');im.src=u};
-function geo3(){if(!window.THREE)return null;const g=new THREE.Group();meshes(g,S.rooms,{});g.updateMatrixWorld(true);return g}
+function geo3(){if(!window.THREE)return null;const g=new THREE.Group();meshes(g,S.rooms,{});stairMeshes(g,S.stairs||[]);g.updateMatrixWorld(true);return g}
 $('#xStl').onclick=()=>{const g=geo3();if(!g)return toast('3D knižnica sa nenačítala');const tris=[];
   g.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position,ix=o.geometry.index,v=i=>new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);
     const n=ix?ix.count:p.count;for(let i=0;i<n;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2;tris.push([v(a),v(b),v(c)])}});
