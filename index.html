@@ -278,7 +278,7 @@ async function pickFloor(f){if(f==='*'){all3=!all3;chips();build3();return}
 const svg=$('#plan');let V={ox:40,oy:80,s:40};
 const PAL={bg:'var(--bg)',ink:'var(--ink)',mut:'var(--mut)',room:'var(--room)',sel:'var(--sel)',grid:'var(--grid)',acc:'#ff4f00',ghost:'var(--line)'};
 const PALX={bg:'#ffffff',ink:'#16181b',mut:'#646a72',room:'#f2f3f5',sel:'#f2f3f5',grid:'#eceef1',acc:'#ff4f00',ghost:'#d6d9dd'};
-function planSVG(o){const{P,s,pal,W,H}=o;let h='';
+function planSVG(o){const{P,s,pal,W,H}=o;let h='',arcs='';
   if(o.grid){const x0=Math.floor(-V.ox/s),x1=Math.ceil((W-V.ox)/s),y0=Math.floor(-V.oy/s),y1=Math.ceil((H-V.oy)/s);let g='';
     if(s>12){for(let x=x0;x<=x1;x++)g+=`M${x*s+V.ox} 0V${H}`;for(let y=y0;y<=y1;y++)g+=`M0 ${y*s+V.oy}H${W}`}
     h+=`<path d="${g}" stroke="${pal.grid}" stroke-width="1"/>`}
@@ -292,8 +292,9 @@ function planSVG(o){const{P,s,pal,W,H}=o;let h='';
       h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.bg}" stroke-width="${ww+2}"/>`;
       if(op.t==='o'){h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${pal.ink}" stroke-width="1.5"/>`;
         const k=ww/2;h+=`<path d="M${a[0]+w.n[0]*k} ${a[1]+w.n[1]*k}L${b[0]+w.n[0]*k} ${b[1]+w.n[1]*k}M${a[0]-w.n[0]*k} ${a[1]-w.n[1]*k}L${b[0]-w.n[0]*k} ${b[1]-w.n[1]*k}" stroke="${pal.ink}" stroke-width="1"/>`}
-      else{const L=P([A[0]+w.n[0]*op.w,A[1]+w.n[1]*op.w]),rr=op.w*s,sw=(w.n[0]*w.d[1]-w.n[1]*w.d[0])>0?1:0;
-        h+=`<path d="M${a[0]} ${a[1]}L${L[0]} ${L[1]}A${rr} ${rr} 0 0 ${sw} ${b[0]} ${b[1]}" fill="none" stroke="${pal.mut}" stroke-width="1.2"/>`}}
+      else{const Hh=op.hinge==='R'?B:A,nn=op.out?-1:1,Lw=[Hh[0]+w.n[0]*nn*op.w,Hh[1]+w.n[1]*nn*op.w],hs=P(Hh),os=op.hinge==='R'?a:b,L=P(Lw),rr=op.w*s,
+          sw=((L[0]-hs[0])*(os[1]-hs[1])-(L[1]-hs[1])*(os[0]-hs[0]))>0?1:0;
+        arcs+=`<path d="M${hs[0]} ${hs[1]}L${L[0]} ${L[1]}A${rr} ${rr} 0 0 ${sw} ${os[0]} ${os[1]}" fill="none" stroke="${pal.mut}" stroke-width="1.2"/>`}}
     for(const el of r.el||[]){if(el.wall>=Wp.length)continue;const c=elPos(Wp,el,P,ww),et=ELT[el.t]||ELT['230'];
       h+=`<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="${pal.bg}" stroke="${et.c}" stroke-width="2"/><text x="${c[0]}" y="${c[1]+0.5}" font-size="10" font-weight="700" fill="${et.c}" text-anchor="middle" dominant-baseline="middle">${et.s}</text>`;
       if((el.n||1)>1)h+=`<text x="${c[0]+10}" y="${c[1]-8}" font-size="10" font-weight="700" fill="${et.c}">×${el.n}</text>`}
@@ -302,7 +303,7 @@ function planSVG(o){const{P,s,pal,W,H}=o;let h='';
       h+=`<text x="${m[0]+w.n[0]*off}" y="${m[1]+w.n[1]*off}" transform="rotate(${ang} ${m[0]+w.n[0]*off} ${m[1]+w.n[1]*off})" font-size="11" fill="${pal.mut}" text-anchor="middle" dominant-baseline="middle">${fmt(w.L)}</text>`}
     const c=P(centroid(Wp)),fs=Math.max(11,Math.min(16,s*0.32));
     h+=`<text x="${c[0]}" y="${c[1]-fs*0.3}" font-size="${fs}" font-weight="600" fill="${pal.ink}" text-anchor="middle">${esc(r.name)}</text><text x="${c[0]}" y="${c[1]+fs*0.95}" font-size="${fs*0.8}" fill="${pal.mut}" text-anchor="middle">${fmt(area(r.pts),1)} m²</text></g>`}
-  return h}
+  return h+`<g pointer-events="none">${arcs}</g>`}
 const floorRooms=f=>S.rooms.filter(r=>r.floor===f);
 function ghostRooms(){const f=floorOf(cur),below=S.floors.filter(x=>x.elev<f.elev).sort((a,b)=>b.elev-a.elev)[0];return below?floorRooms(below.id):[]}
 function renderPlan(){if(tab!=='plan')return;const bb=svg.getBoundingClientRect(),W=bb.width,H=bb.height;
@@ -410,12 +411,14 @@ $('#plX').onclick=()=>{endPlace();renderAll()};
 function itemBar(b,r){const it=itemOf(r,selIt),o=selIt.k==='o',f=(k,l,v)=>`<label>${l}<input data-f="${k}" value="${fmt(v)}" inputmode="decimal"></label>`;
   b.innerHTML=o?`<b>${it.t==='d'?'Dvere':'Okno'} · ${esc(r.name)} · stena ${it.wall+1}</b><label>Typ<select data-f="t"><option value="d" ${it.t==='d'?'selected':''}>Dvere</option><option value="o" ${it.t==='o'?'selected':''}>Okno</option></select></label>${f('w','Šírka (m)',it.w)}${f('h','Výška (m)',it.h)}${f('sill','Parapet (m)',it.sill)}${f('off','Od rohu (m)',it.off)}`
     :`<b>${ELT[it.t].n} · ${esc(r.name)} · stena ${it.wall+1}</b><label>Typ<select data-f="t">${Object.entries(ELT).map(([k,v])=>`<option value="${k}" ${it.t===k?'selected':''}>${v.n}</option>`).join('')}</select></label><label>Počet<select data-f="n">${[1,2,3,4,5,6].map(n=>`<option ${n===(it.n||1)?'selected':''}>${n}</option>`).join('')}</select></label>${f('h','Výška (m)',it.h)}${f('off','Od rohu (m)',it.off)}`;
+  if(o&&it.t==='d')b.innerHTML+=`<button id="iHg" style="flex:1 1 45%">⇆ Pánty ${it.hinge==='R'?'vpravo':'vľavo'}</button><button id="iOut" style="flex:1 1 45%">⇅ Otvára ${it.out?'von':'dnu'}</button>`;
   b.innerHTML+=`<span class="hint" style="flex:1 1 100%;margin:0">Posúvate ho ťahaním prstom po stenách.</span><button id="iD">Zmazať</button><button id="iOk" class="pri">Hotovo</button>`;
   b.querySelectorAll('[data-f]').forEach(x=>x.onchange=()=>commit(()=>{const k=x.dataset.f;
     if(k==='t'){if(o&&x.value!==it.t){Object.assign(it,x.value==='d'?{h:2.0,sill:0}:{h:1.4,sill:0.9})}if(!o&&x.value!==it.t)it.h=ELT[x.value].h;it.t=x.value}
     else if(k==='n')it.n=+x.value;else it[k]=Math.max(0,num(x.value,it[k]))}));
   $('#iD').onclick=()=>{const i=selIt.i;commit(()=>{(o?r.ops:r.el).splice(i,1)});selIt=null;renderPlan()};
-  $('#iOk').onclick=()=>{selIt=null;renderPlan()}}
+  $('#iOk').onclick=()=>{selIt=null;renderPlan()};
+  if($('#iHg')){$('#iHg').onclick=()=>commit(()=>{it.hinge=it.hinge==='R'?'L':'R'});$('#iOut').onclick=()=>commit(()=>{it.out=!it.out})}}
 function elCounts(rs){const c={'230':0,data:0,sw:0};for(const r of rs)for(const e of r.el||[])c[e.t]=(c[e.t]||0)+(e.n||1);return c}
 function elLine(rs){const c=elCounts(rs);return c['230']||c.data||c.sw?`<br><span class="hint">zásuvky 230V ${c['230']} · dátové ${c.data} · vypínače ${c.sw}</span>`:''}
 
