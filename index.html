@@ -87,6 +87,10 @@ legend{font-weight:600;padding:0 6px}
 .acts button{flex:1}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:40;max-width:90vw}
 #toast[hidden]{display:none}
+#cam{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column}#cam[hidden]{display:none}
+#cam video{flex:1;min-height:0;width:100%;object-fit:contain}#cam p{color:#fff;text-align:center;margin:8px;font-size:14px}
+#cam div{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px calc(14px + env(safe-area-inset-bottom))}
+#cam div button{flex:1;min-height:48px}#cam .ghost{color:#fff;background:transparent;border:1px solid #fff8}#cam #camS{flex:0 0 76px;height:76px;border-radius:50%;font-size:30px}
 #ar{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;color:#fff;font:16px/1.4 Geist,system-ui,sans-serif}
 #ar[hidden]{display:none}
 #ar .top{background:#000a;padding:12px 14px;pointer-events:auto}
@@ -227,10 +231,12 @@ legend{font-weight:600;padding:0 6px}
     <p id="npStat" class="hint" aria-live="polite"></p>
   </div>
   <div id="npBg" hidden><h3 style="font-size:18px;margin-top:14px">Podklad na tomto podlaží</h3>
-    <label>Priehľadnosť podkladu<input type="range" id="npOp" min="10" max="90" style="padding:0"></label>
+    <label>Priehľadnosť podkladu<input type="range" id="npOp" min="10" max="100" style="padding:0"></label>
     <div class="btns"><button id="npCal">📏 Nastaviť mierku</button><button id="npBgDel" class="ghost">Odstrániť podklad</button></div></div>
   <div class="acts"><button type="button" id="npX" class="ghost">Zavrieť</button></div>
 </div></div>
+<div id="cam" hidden><video id="camV" playsinline muted autoplay></video><p>Náčrt mierte zhora, celý v zábere, bez tieňa.</p>
+  <div><button id="camX" class="ghost">Zrušiť</button><button id="camS" class="pri" aria-label="Odfotiť">📷</button><button id="camF" class="ghost">Aplikácia Fotoaparát</button></div></div>
 <div id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -352,7 +358,7 @@ function planSVG(o){const{P,s,pal,W,H}=o;let h='',arcs='';
 const floorRooms=f=>S.rooms.filter(r=>r.floor===f);
 function ghostRooms(){const f=floorOf(cur),below=S.floors.filter(x=>x.elev<f.elev).sort((a,b)=>b.elev-a.elev)[0];return below?floorRooms(below.id):[]}
 function renderPlan(){if(tab!=='plan')return;const bb=svg.getBoundingClientRect(),W=bb.width,H=bb.height;
-  const PP=q=>[q[0]*V.s+V.ox,q[1]*V.s+V.oy];svg.innerHTML=bgSVG(PP)+planSVG({P:PP,s:V.s,pal:PAL,W,H,grid:1,rooms:floorRooms(cur),ghost:ghostRooms(),sel})+stairsSVG(PP,stairsBelow(),PAL,1)+stairsSVG(PP,floorStairs(cur),PAL,0,selSt);
+  const PP=q=>[q[0]*V.s+V.ox,q[1]*V.s+V.oy];svg.innerHTML=planSVG({P:PP,s:V.s,pal:PAL,W,H,grid:1,rooms:floorRooms(cur),ghost:ghostRooms(),sel})+stairsSVG(PP,stairsBelow(),PAL,1)+stairsSVG(PP,floorStairs(cur),PAL,0,selSt)+bgSVG(PP);
   if(!floorRooms(cur).length&&!D)svg.innerHTML+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">Nakreslite ju prstom alebo dajte + Miestnosť</text>`;
   if(PL&&PL.k==='cal')svg.innerHTML+=PL.pts.map(q=>{const c=PP(q);return`<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#ff4f00" stroke="#fff" stroke-width="2"/>`}).join('');
   if(D)svg.innerHTML+=drawOverlay();
@@ -609,24 +615,47 @@ const BGK='plan3d.bg.',bgCache={};
 function bgSrc(fid){if(!(fid in bgCache)){try{bgCache[fid]=localStorage.getItem(BGK+fid)}catch(e){bgCache[fid]=null}}return bgCache[fid]}
 function setBgSrc(fid,src){bgCache[fid]=src;try{src?localStorage.setItem(BGK+fid,src):localStorage.removeItem(BGK+fid)}catch(e){toast('Podklad je príliš veľký na uloženie, zostane len do zatvorenia')}}
 function bgSVG(P){const f=floorOf(cur),b=f.bg,src=b&&bgSrc(cur);if(!src)return'';const a=P([b.x,b.y]);
-  return`<image href="${src}" x="${a[0]}" y="${a[1]}" width="${b.w*V.s}" height="${b.h*V.s}" opacity="${b.op||0.4}" preserveAspectRatio="none" pointer-events="none"/>`}
+  return`<image href="${src}" x="${a[0]}" y="${a[1]}" width="${b.w*V.s}" height="${b.h*V.s}" opacity="${b.op||0.8}" preserveAspectRatio="none" pointer-events="none" style="mix-blend-mode:multiply"/>`}
 let NP=null,SMP=null;
 (async()=>{try{if(window.claude&&claude.use){const sm=await claude.use('sample');if(sm){const l=await sm.limits();if(l&&l.images)SMP=sm}}}catch(e){}npUI()})();
-function npUI(){const has=!!(floorOf(cur).bg&&bgSrc(cur));$('#npBg').hidden=!has;if(has)$('#npOp').value=Math.round((floorOf(cur).bg.op||0.4)*100);
+function npUI(){const has=!!(floorOf(cur).bg&&bgSrc(cur));$('#npBg').hidden=!has;if(has)$('#npOp').value=Math.round((floorOf(cur).bg.op||0.8)*100);
   $('#npAI').hidden=!SMP;$('#npHint').textContent=SMP?'Najlepšie funguje čitateľný náčrt zhora, s kótami (napr. 4,20 alebo 420). Výsledok skontrolujte a rozmery doupravte.':'Automatické rozpoznanie funguje vo verzii aplikácie otvorenej v Claude. Tu môžete náčrt použiť ako podklad, nastaviť mierku a miestnosti obkresliť prstom.'}
 function openNew(){NP=null;$('#npMenu').hidden=false;$('#npImg').hidden=true;$('#npStat').textContent='';npUI();$('#newp').hidden=false}
 $('#newBtn').onclick=openNew;$('#npX').onclick=()=>{$('#newp').hidden=true};
 $('#npDraw').onclick=()=>{$('#newp').hidden=true;$('#drawBtn').click()};$('#npAR').onclick=()=>{$('#newp').hidden=true;$('#arBtn').click()};
-$('#npCam').onclick=()=>$('#npFileC').click();$('#npGal').onclick=()=>$('#npFileG').click();
+$('#npCam').onclick=camOpen;$('#npGal').onclick=()=>$('#npFileG').click();
 async function scaled(src,max,q){const k=Math.min(1,max/Math.max(src.width,src.height)),c=document.createElement('canvas');c.width=Math.round(src.width*k);c.height=Math.round(src.height*k);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);return{c,blob:await new Promise(r=>c.toBlob(r,'image/jpeg',q))}}
-async function npFile(e){const f=e.target.files[0];e.target.value='';if(!f)return;$('#npStat').textContent='Načítavam obrázok…';
-  try{const bm=await createImageBitmap(f,{imageOrientation:'from-image'});const big=await scaled(bm,1568,0.85),sm=await scaled(bm,1200,0.6);
-    NP={blob:big.blob,url:sm.c.toDataURL('image/jpeg',0.6),w:big.c.width,h:big.c.height};$('#npPrev').src=NP.url;$('#npMenu').hidden=true;$('#npImg').hidden=false;$('#npStat').textContent=''}
+/* zvýraznenie čiar náčrtu: odstráni tiene a šedý papier, čiary stmaví */
+function enhance(c){const w=c.width,h=c.height,x=c.getContext('2d'),im=x.getImageData(0,0,w,h),d=im.data,n=w*h;
+  const sw=Math.max(8,Math.round(w/28)),sh=Math.max(8,Math.round(h/28)),t=document.createElement('canvas');t.width=sw;t.height=sh;const tx=t.getContext('2d');tx.imageSmoothingQuality='high';tx.drawImage(c,0,0,sw,sh);
+  const u=document.createElement('canvas');u.width=w;u.height=h;const ux=u.getContext('2d');ux.imageSmoothingQuality='high';ux.filter='blur(4px)';ux.drawImage(t,0,0,w,h);const bg=ux.getImageData(0,0,w,h).data;
+  const A=new Float32Array(n);for(let j=0,i=0;j<n;j++,i+=4){const v=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2],b=Math.max(60,0.3*bg[i]+0.59*bg[i+1]+0.11*bg[i+2]);A[j]=Math.min(1,Math.max(0,((b-v)/b-0.05)*7))}
+  const B=new Float32Array(n),r=Math.max(1,Math.round(w/900));for(let y=0;y<h;y++)for(let x0=0;x0<w;x0++){let m=0;for(let dy=-r;dy<=r;dy++){const yy=y+dy;if(yy<0||yy>=h)continue;for(let dx=-r;dx<=r;dx++){const xx=x0+dx;if(xx>=0&&xx<w){const q=A[yy*w+xx];if(q>m)m=q}}}B[y*w+x0]=m}
+  for(let j=0,i=0;j<n;j++,i+=4){const a=B[j];d[i]=255-a*235;d[i+1]=255-a*215;d[i+2]=255-a*140}
+  x.putImageData(im,0,0);return c}
+async function npLoad(f){$('#npStat').textContent='Načítavam obrázok…';
+  try{const bm=await createImageBitmap(f,{imageOrientation:'from-image'});const big=await scaled(bm,1568,0.85),sm=await scaled(bm,1400,0.7);
+    NP={blob:big.blob,url:enhance(sm.c).toDataURL('image/jpeg',0.7),w:big.c.width,h:big.c.height};$('#npPrev').src=NP.url;$('#npMenu').hidden=true;$('#npImg').hidden=false;$('#npStat').textContent=''}
   catch(x){$('#npStat').textContent='';toast('Obrázok sa nepodarilo načítať. Skúste JPG alebo PNG.')}}
+function npFile(e){const f=e.target.files[0];e.target.value='';if(f)npLoad(f)}
+/* fotoaparát priamo v aplikácii – hlavný zadný */
+let CAM=null;
+async function camOpen(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return $('#npFileC').click();
+  const want={facingMode:{ideal:'environment'},width:{ideal:4096},height:{ideal:3072}};let st;
+  try{st=await navigator.mediaDevices.getUserMedia({video:want,audio:false});
+    const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),tr=st.getVideoTracks()[0],cur=tr.getSettings().deviceId;
+    const back=ds.filter(d=>/back|rear|environment|zadn/i.test(d.label));const main=back.find(d=>/camera2 0\b|camera 0\b/i.test(d.label))||back[0];
+    if(main&&main.deviceId&&main.deviceId!==cur){tr.stop();st=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:main.deviceId},width:want.width,height:want.height},audio:false})}}
+  catch(x){if(st)st.getTracks().forEach(t=>t.stop());return $('#npFileC').click()}
+  CAM=st;const v=$('#camV');v.srcObject=st;$('#cam').hidden=false;try{await v.play()}catch(e){}}
+function camClose(){if(CAM)CAM.getTracks().forEach(t=>t.stop());CAM=null;$('#camV').srcObject=null;$('#cam').hidden=true}
+$('#camX').onclick=camClose;$('#camF').onclick=()=>{camClose();$('#npFileC').click()};
+$('#camS').onclick=async()=>{const v=$('#camV');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  camClose();const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));if(b)npLoad(b)};
 $('#npFileC').onchange=npFile;$('#npFileG').onchange=npFile;
-function placeBg(x,y,w,h,op){const f=floorOf(cur);setBgSrc(cur,NP.url);commit(()=>{f.bg={x:r3(x),y:r3(y),w:r3(w),h:r3(h),op:op||0.4}})}
-$('#npTrace').onclick=()=>{if(!NP)return;const rs=floorRooms(cur),b=bounds(rs),W=10,H=W*NP.h/NP.w;placeBg(rs.length?b[2]+1:0,rs.length?b[1]:0,W,H,0.5);
+function placeBg(x,y,w,h,op){const f=floorOf(cur);setBgSrc(cur,NP.url);commit(()=>{f.bg={x:r3(x),y:r3(y),w:r3(w),h:r3(h),op:op||0.8}})}
+$('#npTrace').onclick=()=>{if(!NP)return;const rs=floorRooms(cur),b=bounds(rs),W=10,H=W*NP.h/NP.w;placeBg(rs.length?b[2]+1:0,rs.length?b[1]:0,W,H,0.85);
   $('#newp').hidden=true;show('plan');fitView();startPlace('cal')};
 $('#npOp').oninput=()=>{const b=floorOf(cur).bg;if(b){b.op=+$('#npOp').value/100;save();renderPlan()}};
 $('#npCal').onclick=()=>{$('#newp').hidden=true;show('plan');startPlace('cal')};
@@ -666,7 +695,7 @@ function buildAI(d){const num2=v=>{const n=+v;return isFinite(n)?n:NaN};
       S.rooms.push({id:uid(),name:r.name,floor:cur,h:2.6,x:r3(x),y:r3(y),pts:W.map(q=>[r3(q[0]-x),r3(q[1]-y)]),ops})}
     const px=Array.isArray(d.plan_px)?d.plan_px.map(num2):[];
     if(px.length===4&&px[2]-px[0]>20&&px[3]-px[1]>20&&Mx>mx&&My>my){const kx=(Mx-mx)/(px[2]-px[0]),ky=(My-my)/(px[3]-px[1]),f=floorOf(cur);setBgSrc(cur,NP.url);
-      f.bg={x:r3(ox-px[0]*kx),y:r3(oy-px[1]*ky),w:r3(NP.w*kx),h:r3(NP.h*ky),op:0.3}}});
+      f.bg={x:r3(ox-px[0]*kx),y:r3(oy-px[1]*ky),w:r3(NP.w*kx),h:r3(NP.h*ky),op:0.6}}});
   return rs.length}
 
 /* ---------- šikmý strop ---------- */
