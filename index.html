@@ -109,7 +109,7 @@ legend{font-weight:600;padding:0 6px}
 <body>
 <header>
   <h1 id="pname">3D plán domu<small>pôdorys a model</small></h1>
-  <button class="ghost" id="undo" title="Späť" aria-label="Späť">↶ Späť</button>
+  <button class="ghost" id="undo" title="Späť" aria-label="Späť">↶ Späť</button><button class="ghost" id="discard" title="Zavrieť projekt bez uloženia">✕ Zrušiť</button>
 </header>
 <nav role="tablist">
   <button role="tab" data-tab="plan" aria-selected="true">Pôdorys</button>
@@ -135,7 +135,7 @@ legend{font-weight:600;padding:0 6px}
   <section class="view page" id="v-list" hidden></section>
   <section class="view page" id="v-files" hidden>
     <h2>Moje projekty</h2>
-    <p class="hint">Projekty sa ukladajú v tomto prehliadači. Zmeny v otvorenom projekte sa ukladajú priebežne.</p>
+    <p class="hint">Projekty sa ukladajú v tomto prehliadači. Zmeny uložíte tlačidlom Uložiť, tlačidlo ✕ Zrušiť hore zavrie projekt bez uloženia. Pri otvorení iného projektu sa rozpracovaný uloží sám.</p>
     <div class="btns"><button id="pSave" class="pri">💾 Uložiť projekt</button><button id="pSaveAs">Uložiť ako kópiu</button></div>
     <div id="projList"></div>
     <h2>Export</h2>
@@ -280,7 +280,8 @@ function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.floors
 const PK='plan3d.projects';
 function projs(){try{return JSON.parse(localStorage.getItem(PK))||{}}catch(e){return{}}}
 function putProj(){const P=projs();P[S.pid]={name:S.name,t:Date.now(),n:S.rooms.length,d:S};try{localStorage.setItem(PK,JSON.stringify(P));return 1}catch(e){toast('Málo miesta v prehliadači, uložte zálohu JSON');return 0}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(S.pid&&projs()[S.pid])putProj()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function dirty(){const p=projs()[S.pid];return!(S.pid&&p&&JSON.stringify(p.d)===JSON.stringify(S))}
 function keepCur(){if(!S.sample&&S.rooms.length){if(!S.pid)S.pid=uid();putProj()}}
 let S=load()||sample();
 let cur=S.floors[0].id,sel=null,hist=[];
@@ -288,6 +289,9 @@ const room=id=>S.rooms.find(r=>r.id===id);
 const floorOf=id=>S.floors.find(f=>f.id===id)||S.floors[0];
 function snap(){hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()}
 function commit(fn){snap();fn();delete S.sample;save();renderAll()}
+$('#discard').onclick=async()=>{const sv=S.pid&&projs()[S.pid],d=dirty()&&(S.rooms.length||sv);
+  if(d&&!await ask('Zavrieť bez uloženia?',sv?`Zmeny v projekte „${S.name}“ od posledného uloženia sa zahodia. Uložená verzia zostane v zozname Moje projekty.`:'Projekt ešte nebol uložený a celý sa zahodí.',[],'Zahodiť a zavrieť'))return;
+  S=blank();hist=[];cur=S.floors[0].id;sel=null;if(typeof selIt!=='undefined')selIt=null;orb.fitted=0;save();show('files');renderAll();toast(d?'Projekt zatvorený bez uloženia':'Projekt zatvorený')};
 $('#undo').onclick=()=>{if(!hist.length)return toast('Nie je čo vrátiť');S=JSON.parse(hist.pop());if(!S.floors.some(f=>f.id===cur))cur=S.floors[0].id;if(sel&&!room(sel))sel=null;save();renderAll()};
 
 /* ---------- toast & dialóg ---------- */
@@ -985,9 +989,9 @@ $('#iFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const 
 $('#pn').onchange=e=>{commit(()=>S.name=e.target.value.trim()||'Môj dom');renderProjs()};
 function renderProjs(){const P=projs(),ids=Object.keys(P).sort((a,b)=>P[b].t-P[a].t),el=$('#projList');
   el.innerHTML=ids.length?ids.map(id=>{const p=P[id],on=id===S.pid,d=new Date(p.t);return`<div class="prj${on?' on':''}"><div><b>${esc(p.name||'Bez názvu')}</b><small>${on?'otvorený · ':''}${p.n||0} miestn. · ${d.toLocaleDateString('sk-SK')} ${d.toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit'})}</small></div>${on?'':`<button data-po="${esc(id)}">Otvoriť</button>`}<button class="ghost" data-pd="${esc(id)}" aria-label="Zmazať projekt">🗑</button></div>`}).join(''):'<p class="hint">Zatiaľ žiadne uložené projekty. Ťuknite na Uložiť projekt.</p>';
-  $('#pSave').textContent=S.pid&&P[S.pid]?'💾 Uložené – premenovať':'💾 Uložiť projekt'}
+  $('#pSave').textContent=S.pid&&P[S.pid]?(dirty()?'💾 Uložiť zmeny':'✓ Uložené'):'💾 Uložiť projekt'}
 async function nameProj(t,v){const r=await ask(t,'',[{label:'Názov projektu',value:v}],'Uložiť');return r?(r[0].trim()||'Môj dom'):null}
-$('#pSave').onclick=async()=>{const n=await nameProj('Uložiť projekt',S.sample?'Môj dom':S.name);if(n==null)return;commit(()=>{S.name=n;if(!S.pid||!projs()[S.pid])S.pid=uid()});if(putProj())toast('Projekt uložený');$('#pn').value=S.name;renderProjs()};
+$('#pSave').onclick=async()=>{if(S.pid&&projs()[S.pid]){if(putProj())toast('Zmeny uložené');renderProjs();return}const n=await nameProj('Uložiť projekt',S.sample?'Môj dom':S.name);if(n==null)return;commit(()=>{S.name=n;if(!S.pid||!projs()[S.pid])S.pid=uid()});if(putProj())toast('Projekt uložený');$('#pn').value=S.name;renderProjs()};
 $('#pSaveAs').onclick=async()=>{const n=await nameProj('Uložiť ako kópiu',S.name+' (kópia)');if(n==null)return;keepCur();commit(()=>{S.name=n;S.pid=uid()});if(putProj())toast('Uložené ako nový projekt');$('#pn').value=S.name;renderProjs()};
 $('#projList').onclick=async e=>{const o=e.target.closest('[data-po]'),d=e.target.closest('[data-pd]'),P=projs();
   if(o){const p=P[o.dataset.po];if(!p)return;keepCur();commit(()=>{S=JSON.parse(JSON.stringify(p.d))});cur=S.floors[0].id;sel=null;orb.fitted=0;show('plan');renderAll();fitView();toast(`Otvorený projekt ${S.name}`)}
@@ -1030,7 +1034,7 @@ async function startAR(H){if(!window.THREE)return toast('3D knižnica sa nenač�
       commit(()=>S.rooms.push({id,name:'Miestnosť '+(S.rooms.length+1),floor:cur,h:H,x:rs.length?r3(b[2]+0.5):0,y:rs.length?r3(b[1]):0,pts:p,ops:[]}));sel=id;show('plan');fitView();edit(id)}})}
 
 /* ---------- štart ---------- */
-function renderAll(){lockUI();$('#pname').innerHTML=`${esc(S.name)}<small>${esc(floorOf(cur).name)} · ${fmt(floorRooms(cur).reduce((s,r)=>s+area(r.pts),0),1)} m²</small>`;chips();renderPlan();if(tab==='list')renderList();build3()}
+function renderAll(){lockUI();$('#pname').innerHTML=`${esc(S.name)}<small>${esc(floorOf(cur).name)} · ${fmt(floorRooms(cur).reduce((s,r)=>s+area(r.pts),0),1)} m²</small>`;chips();renderPlan();if(tab==='list')renderList();if(tab==='files')renderProjs();build3()}
 $('#lockB').onclick=()=>{commit(()=>{S.lock=!S.lock});lockUI();toast(isLock()?'Rozloženie zamknuté: miestnosti a schody sa neposúvajú, prvky môžete pridávať a posúvať':'Rozloženie odomknuté')};
 lockUI();renderAll();requestAnimationFrame(fitView);
 }
