@@ -630,7 +630,8 @@ async function scaled(src,max,q){const k=Math.min(1,max/Math.max(src.width,src.h
 function lineA(c){const w=c.width,h=c.height,x=c.getContext('2d'),im=x.getImageData(0,0,w,h),d=im.data,n=w*h;
   const sw=Math.max(8,Math.round(w/28)),sh=Math.max(8,Math.round(h/28)),t=document.createElement('canvas');t.width=sw;t.height=sh;const tx=t.getContext('2d');tx.imageSmoothingQuality='high';tx.drawImage(c,0,0,sw,sh);
   const u=document.createElement('canvas');u.width=w;u.height=h;const ux=u.getContext('2d');ux.imageSmoothingQuality='high';ux.filter='blur(4px)';ux.drawImage(t,0,0,w,h);const bg=ux.getImageData(0,0,w,h).data;
-  const A=new Float32Array(n);for(let j=0,i=0;j<n;j++,i+=4){const v=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2],b=Math.max(60,0.3*bg[i]+0.59*bg[i+1]+0.11*bg[i+2]);A[j]=Math.min(1,Math.max(0,((b-v)/b-0.05)*7))}
+  const G=new Float32Array(n);for(let j=0,i=0;j<n;j++,i+=4)G[j]=0.3*bg[i]+0.59*bg[i+1]+0.11*bg[i+2];const sm=[];for(let j=0;j<n;j+=97)sm.push(G[j]);sm.sort((a,b)=>a-b);const pT=0.62*sm[Math.floor(sm.length*0.95)];
+  const A=new Float32Array(n);for(let j=0,i=0;j<n;j++,i+=4){if(G[j]<pT){A[j]=0;continue}const v=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2],b=Math.max(60,G[j]);A[j]=Math.min(1,Math.max(0,((b-v)/b-0.05)*7))}
   return{A,w,h,x,im,d,n}}
 function enhance(c){const{A,w,h,x,im,d,n}=lineA(c);
   const B=new Float32Array(n),r=Math.max(1,Math.round(w/900));for(let y=0;y<h;y++)for(let x0=0;x0<w;x0++){let m=0;for(let dy=-r;dy<=r;dy++){const yy=y+dy;if(yy<0||yy>=h)continue;for(let dx=-r;dx<=r;dx++){const xx=x0+dx;if(xx>=0&&xx<w){const q=A[yy*w+xx];if(q>m)m=q}}}B[y*w+x0]=m}
@@ -648,28 +649,37 @@ function detectRooms(c){const{A,w,h}=lineA(c),n=w*h,INF=1e9,D=new Float32Array(n
     while(qh<qt){const j=Q[qh++],x=j%w,y=(j/w)|0;if(x<a)a=x;if(x>c2)c2=x;if(y<b)b=y;if(y>e)e=y;
       for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const k2=yy*w+xx;if(!K[k2]&&A[k2]>0.4){K[k2]=id;Q[qt++]=k2}}}
     cs[id]={a,b,c:c2,e,s:Math.max(c2-a,e-b)}}
-  const big=Math.max(...cs.filter(Boolean).map(q=>q.s),0),keep=cs.map(q=>q&&q.s>=Math.max(25,big*0.12));
-  for(let j=0;j<n;j++){if(K[j]&&keep[K[j]]){D[j]=0;const x=j%w,y=(j/w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}else D[j]=INF}
+  const big=Math.max(...cs.filter(q=>q&&q.a>2&&q.b>2&&q.c<w-3&&q.e<h-3).map(q=>q.s),0),keep=cs.map(q=>q&&q.s>=Math.max(25,big*0.12)&&q.a>2&&q.b>2&&q.c<w-3&&q.e<h-3);
+  const INK=new Uint8Array(n);for(let j=0;j<n;j++){if(K[j]){const q=cs[K[j]];if(q.a>2&&q.b>2&&q.c<w-3&&q.e<h-3)INK[j]=1}if(K[j]&&keep[K[j]]){D[j]=0;const x=j%w,y=(j/w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}else D[j]=INF}
   if(x1-x0<40||y1-y0<40)return null;
+  {const G=Math.max(12,0.12*Math.max(x1-x0,y1-y0)),L0=Math.max(8,G*0.3),M=new Uint8Array(n);
+   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const j=y*w+x;if(!D[j]||!D[j-1]||!D[j+1]||!D[j-w]||!D[j+w])M[j]=1}
+   const fill=[],run=(get,len,lines,put)=>{for(let a=0;a<lines;a++){let st=-1,prevEnd=-1,prevLen=0;for(let b=0;b<=len;b++){const v=b<len&&get(a,b);
+      if(v&&st<0)st=b;if(!v&&st>=0){const l=b-st;if(l>=L0&&prevLen>=L0&&st-prevEnd<=G&&st-prevEnd>1)for(let q=prevEnd;q<st;q++)fill.push(put(a,q));if(l>=L0||prevEnd<0||st-prevEnd>G){prevEnd=b;prevLen=l}st=-1}}}};
+   const bw=Math.max(2,Math.round(w/300)),HB=new Uint8Array(n),VB=new Uint8Array(n);for(let y=bw;y<h-bw;y++)for(let x=bw;x<w-bw;x++){const j=y*w+x;let hv=0,vv=0;for(let k=-bw;k<=bw;k++){if(M[j+k*w])hv=1;if(M[j+k])vv=1}HB[j]=hv;VB[j]=vv}
+   run((y,x)=>HB[y*w+x],w,h,(y,x)=>y*w+x);run((x,y)=>VB[y*w+x],h,w,(x,y)=>y*w+x);for(const j of fill)D[j]=0}
   const S2=1.4142;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const j=y*w+x;let v=D[j];if(x>0)v=Math.min(v,D[j-1]+1);if(y>0){v=Math.min(v,D[j-w]+1);if(x>0)v=Math.min(v,D[j-w-1]+S2);if(x<w-1)v=Math.min(v,D[j-w+1]+S2)}D[j]=v}
   for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const j=y*w+x;let v=D[j];if(x<w-1)v=Math.min(v,D[j+1]+1);if(y<h-1){v=Math.min(v,D[j+w]+1);if(x<w-1)v=Math.min(v,D[j+w+1]+S2);if(x>0)v=Math.min(v,D[j+w-1]+S2)}D[j]=v}
-  const bbA=(x1-x0)*(y1-y0),minA=bbA*0.006,L=new Int32Array(n);
+  const bbA=(x1-x0)*(y1-y0),minA=bbA*0.009,L=new Int32Array(n);
   const label=r=>{L.fill(0);let id=0;const out=[];for(let s=0;s<n;s++){if(L[s]||D[s]<=r)continue;id++;let qh=0,qt=0,edge=false,cnt=0;Q[qt++]=s;L[s]=id;
       while(qh<qt){const j=Q[qh++],x=j%w,y=(j/w)|0;cnt++;if(x===0||y===0||x===w-1||y===h-1)edge=true;
         if(x>0&&!L[j-1]&&D[j-1]>r){L[j-1]=id;Q[qt++]=j-1}if(x<w-1&&!L[j+1]&&D[j+1]>r){L[j+1]=id;Q[qt++]=j+1}
         if(y>0&&!L[j-w]&&D[j-w]>r){L[j-w]=id;Q[qt++]=j-w}if(y<h-1&&!L[j+w]&&D[j+w]>r){L[j+w]=id;Q[qt++]=j+w}}
       if(!edge&&cnt>=minA)out.push({id,s,cnt})}return out};
-  let best=null;const rmax=Math.max(4,Math.min(x1-x0,y1-y0)/13);
-  for(let r=1.5;r<=rmax;r*=1.3){const o=label(r);if(!best||o.length>best.o.length)best={r,o:o.slice(),L:L.slice()}}
-  if(!best||!best.o.length)return null;const{r}=best,Lb=best.L;
+  const lv=[];let bi=-1;const rmax=Math.max(4,Math.min(x1-x0,y1-y0)/22);
+  for(let r=1.5;r<=rmax;r*=1.3){const o=label(r);lv.push({r,o,L:L.slice()});if(bi<0||o.length>lv[bi].o.length)bi=lv.length-1}
+  if(bi<0||!lv[bi].o.length)return null;const r=lv[bi].r,cov=new Uint8Array(n),sel=[];
+  for(let li=bi;li>=0;li--){const{o,L:LL}=lv[li],ov={},tot={};for(let j=0;j<n;j++){const q=LL[j];if(q){tot[q]=(tot[q]||0)+1;if(cov[j])ov[q]=(ov[q]||0)+1}}
+    const ok=new Set(o.filter(c=>li===bi||(ov[c.id]||0)<0.05*tot[c.id]).map(c=>c.id));for(const c of o)if(ok.has(c.id))sel.push({...c,r:lv[li].r,L:LL});
+    for(let j=0;j<n;j++)if(ok.has(LL[j]))cov[j]=1}
   const dirs=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
-  const trace=(id,s)=>{const ins=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&Lb[y*w+x]===id;let cx=s%w,cy=(s/w)|0;const sx=cx,sy=cy,P=[[cx,cy]];let bd=4;
+  const trace=(id,s,Lb)=>{const ins=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&Lb[y*w+x]===id;let cx=s%w,cy=(s/w)|0;const sx=cx,sy=cy,P=[[cx,cy]];let bd=4;
     for(let k=0;k<200000;k++){let f=-1;for(let i=1;i<=8;i++){const d=(bd+i)%8;if(ins(cx+dirs[d][0],cy+dirs[d][1])){f=d;break}}if(f<0)break;
       const px=cx+dirs[(f+7)%8][0],py=cy+dirs[(f+7)%8][1];cx+=dirs[f][0];cy+=dirs[f][1];const bx=px-cx,by=py-cy;bd=dirs.findIndex(q=>q[0]===bx&&q[1]===by);if(bd<0)bd=4;
       if(cx===sx&&cy===sy)break;P.push([cx,cy])}return P};
   const dp=(P,e)=>{if(P.length<3)return P;const a=P[0],b=P[P.length-1];let m=0,mi=0;const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
     for(let i=1;i<P.length-1;i++){const t=Math.abs(dy*(P[i][0]-a[0])-dx*(P[i][1]-a[1]))/l;if(t>m){m=t;mi=i}}return m>e?dp(P.slice(0,mi+1),e).slice(0,-1).concat(dp(P.slice(mi),e)):[a,b]};
-  const rooms=[];for(const o of best.o){const T=trace(o.id,o.s);if(T.length<8)continue;let far=0,fi=0;for(let i=0;i<T.length;i++){const d=Math.hypot(T[i][0]-T[0][0],T[i][1]-T[0][1]);if(d>far){far=d;fi=i}}
+  const rooms=[];for(const o of sel){const r=o.r,T=trace(o.id,o.s,o.L);if(T.length<8)continue;let far=0,fi=0;for(let i=0;i<T.length;i++){const d=Math.hypot(T[i][0]-T[0][0],T[i][1]-T[0][1]);if(d>far){far=d;fi=i}}
     const e=Math.max(2.5,far*0.03),poly=dp(T.slice(0,fi+1),e).slice(0,-1).concat(dp(T.slice(fi).concat([T[0]]),e).slice(0,-1));if(poly.length<3)continue;
     let E=poly.map((p,i)=>{const q=poly[(i+1)%poly.length],dx=q[0]-p[0],dy=q[1]-p[1],t=Math.abs(dy)<0.36*Math.abs(dx)?'h':Math.abs(dx)<0.36*Math.abs(dy)?'v':'d';return{p,q,t,l:Math.hypot(dx,dy)}});
     const per=E.reduce((s2,q)=>s2+q.l,0);E=E.filter(q=>q.t!=='d'||q.l>Math.max(12,per*0.06));if(E.length<3)continue;
@@ -686,7 +696,44 @@ function detectRooms(c){const{A,w,h}=lineA(c),n=w*h,INF=1e9,D=new Float32Array(n
     rooms.forEach(R=>R.V.forEach(v=>{const g=G.find(g=>v[k]>=g.f-0.01&&v[k]<=g.l+0.01);if(g)v[k]=g.s/g.n}))};snap(0);snap(1);
   rooms.forEach(R=>{R.V=R.V.filter((v,i)=>{const u=R.V[(i+R.V.length-1)%R.V.length];return Math.hypot(v[0]-u[0],v[1]-u[1])>1})});
   const mn=(R,k)=>Math.min(...R.V.map(v=>v[k])),rs=rooms.filter(R=>R.V.length>=3).sort((a,b)=>Math.abs(mn(a,1)-mn(b,1))>tol?mn(a,1)-mn(b,1):mn(a,0)-mn(b,0));
-  return{rooms:rs,w,h}}
+  let fe=null;try{fe=findOps(rs,INK,w,h)}catch(e){}
+  return{rooms:rs,w,h,stairs:fe?fe.stairs:[]}}
+/* dvere (oblúky), okná (čiarky cez stenu), priechody (medzery v stene), schody (šrafovanie) */
+function findOps(rs,INK,w,h){const all=rs.flatMap(R=>R.V),Pm=Math.max(Math.max(...all.map(v=>v[0]))-Math.min(...all.map(v=>v[0])),Math.max(...all.map(v=>v[1]))-Math.min(...all.map(v=>v[1]))),U=Pm/12,band=Math.max(3,0.14*U),n=w*h;
+  const inkAt=(x,y)=>{x=Math.round(x);y=Math.round(y);return x>=0&&y>=0&&x<w&&y<h&&INK[y*w+x]===1};
+  const E=[];rs.forEach((R,ri)=>{R.ops=[];R.V.forEach((a,i)=>{const b=R.V[(i+1)%R.V.length],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(L>1)E.push({ri,i,a,b,L,ux:dx/L,uy:dy/L})})});
+  const ed=(x,y,e)=>{const t=Math.max(0,Math.min(e.L,(x-e.a[0])*e.ux+(y-e.a[1])*e.uy));return{d:Math.hypot(x-e.a[0]-e.ux*t,y-e.a[1]-e.uy*t),t,s:(x-e.a[0])*-e.uy+(y-e.a[1])*e.ux}};
+  const inP=(p,V)=>{let c=false;for(let i=0,j=V.length-1;i<V.length;j=i++){const a=V[i],b=V[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+  const O=[],add=(ri,t,A,B)=>{const M=[(A[0]+B[0])/2,(A[1]+B[1])/2];if(O.some(o=>Math.hypot(o.M[0]-M[0],o.M[1]-M[1])<0.45*U))return;O.push({M});rs[ri].ops.push({t,A,B})};
+  /* atrament mimo stien -> zhluky */
+  const I=new Uint8Array(n);for(let j=0;j<n;j++){if(!INK[j])continue;const x=j%w,y=(j/w)|0;let m=1e9;for(const e of E){const d=ed(x,y,e).d;if(d<m)m=d;if(m<=band)break}if(m>band)I[j]=1}
+  const B=new Int32Array(n),Q=[],blobs=[];let id=0;
+  for(let s0=0;s0<n;s0++){if(!I[s0]||B[s0])continue;id++;const px=[];Q.length=0;Q.push(s0);B[s0]=id;
+    while(Q.length){const j=Q.pop(),x=j%w,y=(j/w)|0;px.push([x,y]);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const k=yy*w+xx;if(I[k]&&!B[k]){B[k]=id;Q.push(k)}}}
+    if(px.length>=6)blobs.push(px)}
+  const stairs=[],doors=[];
+  for(const px of blobs){const xs=px.map(p=>p[0]),ys=px.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),bw=x1-x0+1,bh=y1-y0+1;
+    /* schody: veľa rovnobežných čiar */
+    const hor=bw>=bh,lg=hor?bw:bh,sh=hor?bh:bw;
+    if(lg>=0.9*U&&sh>=0.35*U){const pr=new Array(lg).fill(0);px.forEach(p=>pr[hor?p[0]-x0:p[1]-y0]++);const pmx=Math.max(...pr);let runs=0,on=false;for(const v of pr){const q=v>=0.4*pmx;if(q&&!on)runs++;on=q}
+      if(runs>=5){stairs.push({x0,y0,x1,y1,hor});continue}}
+    /* dvere: oblúk pri stene */
+    const c=[xs.reduce((a,b)=>a+b,0)/px.length,ys.reduce((a,b)=>a+b,0)/px.length];let ri=rs.findIndex(R=>inP(c,R.V));
+    if(ri<0)continue;let be=null,bd=1e9;for(const e of E){if(e.ri!==ri)continue;let m=1e9;for(let k=0;k<px.length;k+=3){const d=ed(px[k][0],px[k][1],e).d;if(d<m)m=d}if(m<bd){bd=m;be=e}}
+    if(!be||bd>band+0.45*U)continue;let t0=1e9,t1=-1e9,pm=0;for(const p of px){const q=ed(p[0],p[1],be);if(q.t<t0)t0=q.t;if(q.t>t1)t1=q.t;if(q.d>pm)pm=q.d}
+    const len=t1-t0;if(len>=0.25*U&&len<=1.6*U&&pm>=0.2*U&&pm<=1.8*U&&px.length>=0.4*U){t0=Math.max(0,t0);t1=Math.min(be.L,t1);doors.push({ri:be.ri,t0,t1,e:be})}}
+  doors.forEach(d=>add(d.ri,'d',[d.e.a[0]+d.e.ux*d.t0,d.e.a[1]+d.e.uy*d.t0],[d.e.a[0]+d.e.ux*d.t1,d.e.a[1]+d.e.uy*d.t1]));
+  /* profil pozdĺž steny: hrúbka čiary (okná) a medzery (priechody) */
+  const S=Math.max(6,0.35*U),pb=Math.max(3,0.2*U);
+  for(const e of E){const nx=-e.uy,ny=e.ux,th=[],gp=[],T=Math.floor(e.L);
+    for(let t=0;t<=T;t++){const px=e.a[0]+e.ux*t,py=e.a[1]+e.uy*t;let c=null;for(let s=0;s<=pb&&c===null;s++){if(inkAt(px+nx*s,py+ny*s))c=s;else if(inkAt(px-nx*s,py-ny*s))c=-s}
+      gp.push(c===null);if(c===null){th.push(0);continue}let lo=c,hi=c,miss=0;for(let s=c+1;s<=c+S;s++){if(inkAt(px+nx*s,py+ny*s)){hi=s;miss=0}else if(++miss>1)break}miss=0;for(let s=c-1;s>=c-S;s--){if(inkAt(px+nx*s,py+ny*s)){lo=s;miss=0}else if(++miss>1)break}th.push(hi-lo+1)}
+    const srt=th.filter(v=>v>0).sort((a,b)=>a-b),med=srt.length?srt[srt.length>>1]:3,lim=Math.max(med+2,med*1.6),ends=0.25*U,ticks=[];
+    for(let t=0;t<=T;){if(t>ends&&t<e.L-ends&&th[t]>=lim&&th[t]<2*S-1){let u=t;while(u<=T&&th[u]>=lim)u++;if(u-t<=Math.max(4,0.15*U))ticks.push((t+u-1)/2);t=u}else t++}
+    const mo=[(e.a[0]+e.b[0])/2+nx*3*band,(e.a[1]+e.b[1])/2+ny*3*band],mi=[(e.a[0]+e.b[0])/2-nx*3*band,(e.a[1]+e.b[1])/2-ny*3*band],ext=!rs.some(R=>inP(mo,R.V))||!rs.some(R=>inP(mi,R.V));
+    for(let k=0;k<ticks.length;){let m=k;while(m+1<ticks.length&&ticks[m+1]-ticks[m]<=0.7*U)m++;if(m>k||ext){const a=ticks[k],b=ticks[m];add(e.ri,'o',[e.a[0]+e.ux*a,e.a[1]+e.uy*a],[e.a[0]+e.ux*b,e.a[1]+e.uy*b])}k=m+1}
+    for(let t=0;t<=T;){if(gp[t]){let u=t;while(u<=T&&gp[u])u++;const l=u-t;if(t>0.12*U&&u<T-0.12*U&&l>=0.45*U&&l<=2.2*U)add(e.ri,'p',[e.a[0]+e.ux*t,e.a[1]+e.uy*t],[e.a[0]+e.ux*u,e.a[1]+e.uy*u]);t=u}else t++}}
+  return{stairs}}
 $('#npLines').onclick=async()=>{if(!NP||!NP.ac)return;const st=$('#npStat');st.textContent='Hľadám miestnosti…';await new Promise(r=>setTimeout(r,30));let g;
   try{g=detectRooms(NP.ac)}catch(x){g=null}
   if(!g||!g.rooms.length){st.textContent='Nenašiel som uzavreté miestnosti. Steny kreslite výrazne a uzavreté (dvere stačí naznačiť), fotku urobte zhora. Alebo použite podklad a obkreslite.';return}
@@ -696,9 +743,18 @@ $('#npLines').onclick=async()=>{if(!NP||!NP.ac)return;const st=$('#npStat');st.t
   if(!v){$('#newp').hidden=false;return}const W=num(v[0],0);if(W<=0)return toast('Zadajte šírku v metroch, napr. 9,6');const k=W/(Mx-mx);
   const ex=floorRooms(cur),b=bounds(ex),ox=ex.length?b[2]+1:0,oy=ex.length?b[1]:0;let i=0;
   commit(()=>{for(const R of g.rooms){i++;const P=R.V.map(q=>[R5((q[0]-mx)*k+ox),R5((q[1]-my)*k+oy)]).filter((q,j,a)=>{const u=a[(j+a.length-1)%a.length];return q[0]!==u[0]||q[1]!==u[1]});if(P.length<3||area(P)<0.3)continue;
-      const x=Math.min(...P.map(q=>q[0])),y=Math.min(...P.map(q=>q[1]));S.rooms.push({id:uid(),name:'Miestnosť '+i,floor:cur,h:2.6,x:r3(x),y:r3(y),pts:P.map(q=>[r3(q[0]-x),r3(q[1]-y)]),ops:[]})}
+      const x=Math.min(...P.map(q=>q[0])),y=Math.min(...P.map(q=>q[1]));const M=q=>[(q[0]-mx)*k+ox,(q[1]-my)*k+oy],ops=[];
+      for(const o of R.ops||[]){const A=M(o.A),B=M(o.B),C=[(A[0]+B[0])/2,(A[1]+B[1])/2];let bi=-1,bd=1e9;
+        for(let j=0;j<P.length;j++){const a=P[j],b=P[(j+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<0.3)continue;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,t=Math.max(0,Math.min(L,(C[0]-a[0])*ux+(C[1]-a[1])*uy)),d=Math.hypot(C[0]-a[0]-ux*t,C[1]-a[1]-uy*t);if(d<bd){bd=d;bi=j}}
+        if(bi<0||bd>0.6)continue;const a=P[bi],b=P[(bi+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,ta=(A[0]-a[0])*ux+(A[1]-a[1])*uy,tb=(B[0]-a[0])*ux+(B[1]-a[1])*uy;
+        const lim=o.t==='d'?[0.7,1.2]:o.t==='o'?[0.6,3]:[0.7,2.5];let wd=o.t==='o'&&Math.abs(tb-ta)<0.6?1.2:Math.max(lim[0],Math.min(lim[1],R5(Math.abs(tb-ta)))),off=R5(Math.min(ta,tb)+(Math.abs(tb-ta)-wd)/2);
+        if(wd>L)continue;off=Math.max(0,Math.min(L-wd,off));ops.push(o.t==='o'?{t:'o',wall:bi,off:r3(off),w:r3(wd),h:1.4,sill:0.9}:{t:o.t,wall:bi,off:r3(off),w:r3(wd),h:2,sill:0})}
+      S.rooms.push({id:uid(),name:'Miestnosť '+i,floor:cur,h:2.6,x:r3(x),y:r3(y),pts:P.map(q=>[r3(q[0]-x),r3(q[1]-y)]),ops})}
+    for(const t of g.stairs||[]){const A=[(t.x0-mx)*k+ox,(t.y0-my)*k+oy],B=[(t.x1-mx)*k+ox,(t.y1-my)*k+oy],L=t.hor?B[0]-A[0]:B[1]-A[1],Wd=Math.max(0.8,Math.min(1.4,t.hor?B[1]-A[1]:B[0]-A[0])),hh=defStairH(),nn=Math.max(3,Math.round(hh/0.175));
+      S.stairs=S.stairs||[];S.stairs.push(t.hor?{id:uid(),floor:cur,x:R5(A[0]),y:R5((A[1]+B[1])/2+Wd/2),rot:270,type:'straight',w:r3(Wd),d:r3(Math.max(0.2,Math.min(0.32,L/nn))),n:nn,h:hh,turn:'R'}:{id:uid(),floor:cur,x:R5((A[0]+B[0])/2-Wd/2),y:R5(A[1]),rot:0,type:'straight',w:r3(Wd),d:r3(Math.max(0.2,Math.min(0.32,L/nn))),n:nn,h:hh,turn:'R'})}
     const f=floorOf(cur),sx=NP.ac.width/g.w;setBgSrc(cur,NP.url);f.bg={x:r3(ox-mx*k),y:r3(oy-my*k),w:r3(g.w*k*sx),h:r3(g.h*k*sx),op:0.6}});
-  $('#newp').hidden=true;show('plan');fitView();toast('Pôdorys vytvorený. Ťuknite na miestnosť → Upraviť: názov, rozmery, dvere a okná.')};
+  $('#newp').hidden=true;show('plan');fitView();const nO=g.rooms.reduce((a,R)=>a+(R.ops||[]).filter(o=>o.t==='o').length,0),nD=g.rooms.reduce((a,R)=>a+(R.ops||[]).filter(o=>o.t!=='o').length,0);
+  toast(`Pôdorys vytvorený: ${g.rooms.length} miestn., ${nD} dvere/priechody, ${nO} okná${(g.stairs||[]).length?', schody':''}. Skontrolujte a doupravte.`)};
 /* fotoaparát priamo v aplikácii – hlavný zadný */
 let CAM=null;
 async function camOpen(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return $('#npFileC').click();
