@@ -51,6 +51,7 @@ main{flex:1;position:relative;overflow:hidden}
 #lockB{position:absolute;top:10px;right:10px;width:44px;padding:0;font-size:20px;background:var(--bg);border:1px solid var(--line)}
 #v-plan .chips{right:62px}.drawing #lockB{display:none}
 #lockB[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fab button[hidden]{display:none}
 .drawing .chips,.drawing .fab,.drawing .selbar{display:none}
 .selbar b{flex:1 1 100%;font-weight:600}
 .selbar button{flex:1;min-width:0;padding:0 8px;font-size:14px}
@@ -95,6 +96,8 @@ legend{font-weight:600;padding:0 6px}
 #ar .bot button.pri{background:var(--acc);border:0}
 #ar .cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border:2px solid #fff;border-radius:50%}
 .card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.prj{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 12px;margin:8px 0}.prj.on{border-color:var(--acc)}
+.prj div{flex:1;min-width:0}.prj b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prj small{color:var(--mut)}.prj button{min-height:40px;padding:0 12px}
 .card p{margin:4px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -115,7 +118,7 @@ legend{font-weight:600;padding:0 6px}
     <svg id="plan" aria-label="Pôdorys"></svg>
     <div class="chips" id="chips1"></div>
     <div class="zoom"><button id="zin" aria-label="Priblížiť">+</button><button id="zout" aria-label="Oddialiť">−</button><button id="zfit" aria-label="Celý pôdorys">⤢</button></div><button id="lockB" aria-pressed="false" aria-label="Zámok rozloženia">🔓</button>
-    <div class="fab"><button id="drawBtn" class="ghost" style="background:var(--bg)">✎ Nakresliť prstom</button><button id="arBtn" class="ghost" style="background:var(--bg)">Merať kamerou (AR)</button><button id="itemBtn" class="ghost" style="background:var(--bg)">+ Okno, dvere, zásuvka</button><button id="addBtn" class="pri">+ Miestnosť</button></div>
+    <div class="fab"><button id="drawBtn" hidden></button><button id="arBtn" hidden></button><button id="newBtn" class="ghost" style="background:var(--bg)">✎ Nakresliť / 📷 z náčrtu</button><button id="itemBtn" class="ghost" style="background:var(--bg)">+ Okno, dvere, zásuvka</button><button id="addBtn" class="pri">+ Miestnosť</button></div>
     <div class="selbar" id="selbar" hidden></div>
     <div class="drawbar" id="placebar" hidden><p id="plInfo"></p><button id="plX" class="ghost">Zrušiť</button></div>
     <div class="drawbar" id="drawbar" hidden><p id="dInfo"></p><button id="dBack">↶ Bod</button><button id="dOrt" aria-pressed="true">Pravé uhly</button><button id="dCancel" class="ghost">Zrušiť</button><button id="dDone" class="pri">Hotovo</button></div>
@@ -127,6 +130,10 @@ legend{font-weight:600;padding:0 6px}
   </section>
   <section class="view page" id="v-list" hidden></section>
   <section class="view page" id="v-files" hidden>
+    <h2>Moje projekty</h2>
+    <p class="hint">Projekty sa ukladajú v tomto prehliadači. Zmeny v otvorenom projekte sa ukladajú priebežne.</p>
+    <div class="btns"><button id="pSave" class="pri">💾 Uložiť projekt</button><button id="pSaveAs">Uložiť ako kópiu</button></div>
+    <div id="projList"></div>
     <h2>Export</h2>
     <p class="hint">Súbory sa uložia do telefónu. Záloha JSON sa dá neskôr znova načítať.</p>
     <div class="btns">
@@ -205,6 +212,25 @@ legend{font-weight:600;padding:0 6px}
   </div>
   <div class="acts"><button type="button" id="pkX" class="ghost">Zrušiť</button></div>
 </div></div>
+<div class="sheet" id="newp" hidden><div>
+  <h3>Nový pôdorys</h3>
+  <div id="npMenu"><p class="hint">Nakreslite miestnosti prstom, alebo odfoťte či vyberte ručne kreslený náčrt. Aplikácia z neho vytvorí miestnosti a 3D model, rozmery potom upravíte.</p>
+  <div class="pick">
+    <button id="npDraw"><i style="color:#ff4f00">✎</i>Nakresliť prstom</button><button id="npAR"><i style="color:var(--mut)">◎</i>Merať kamerou (AR)</button>
+    <button id="npCam"><i style="color:var(--mut)">📷</i>Odfotiť náčrt</button><button id="npGal"><i style="color:var(--mut)">▣</i>Náčrt z galérie</button>
+  </div></div>
+  <input type="file" id="npFileC" accept="image/*" capture="environment" hidden><input type="file" id="npFileG" accept="image/*" hidden>
+  <div id="npImg" hidden>
+    <img id="npPrev" alt="Náhľad náčrtu" style="width:100%;max-height:38dvh;object-fit:contain;border-radius:10px;background:var(--grid);display:block">
+    <p class="hint" id="npHint"></p>
+    <div class="btns" style="flex-direction:column"><button id="npAI" class="pri">✨ Rozpoznať náčrt a vytvoriť miestnosti</button><button id="npTrace">Použiť ako podklad a obkresliť prstom</button></div>
+    <p id="npStat" class="hint" aria-live="polite"></p>
+  </div>
+  <div id="npBg" hidden><h3 style="font-size:18px;margin-top:14px">Podklad na tomto podlaží</h3>
+    <label>Priehľadnosť podkladu<input type="range" id="npOp" min="10" max="90" style="padding:0"></label>
+    <div class="btns"><button id="npCal">📏 Nastaviť mierku</button><button id="npBgDel" class="ghost">Odstrániť podklad</button></div></div>
+  <div class="acts"><button type="button" id="npX" class="ghost">Zavrieť</button></div>
+</div></div>
 <div id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -245,7 +271,11 @@ function sample(){const f1=uid();const R=(name,walls,x,y,ops=[])=>({id:uid(),nam
     R('Spálňa',rectW(4.8,4.4),3.8,4.4,[O(2,1.6,1.6),D(3,0.3,0.8)])]}}
 function blank(){const f=uid();return{v:1,name:'Môj dom',floors:[{id:f,name:'Prízemie',elev:0}],rooms:[]}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.floors&&s.rooms)return s}catch(e){}return null}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const PK='plan3d.projects';
+function projs(){try{return JSON.parse(localStorage.getItem(PK))||{}}catch(e){return{}}}
+function putProj(){const P=projs();P[S.pid]={name:S.name,t:Date.now(),n:S.rooms.length,d:S};try{localStorage.setItem(PK,JSON.stringify(P));return 1}catch(e){toast('Málo miesta v prehliadači, uložte zálohu JSON');return 0}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(S.pid&&projs()[S.pid])putProj()}
+function keepCur(){if(!S.sample&&S.rooms.length){if(!S.pid)S.pid=uid();putProj()}}
 let S=load()||sample();
 let cur=S.floors[0].id,sel=null,hist=[];
 const room=id=>S.rooms.find(r=>r.id===id);
@@ -266,7 +296,7 @@ function ask(title,text,fields=[],ok='OK'){return new Promise(res=>{$('#dT').tex
 let tab='plan';
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
 function show(t){if(D&&t!=='plan')endDraw();if(PL&&t!=='plan')endPlace();tab=t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
-  ['plan','d3','list','files'].forEach(v=>$('#v-'+v).hidden=v!==t);if(t==='d3'){init3();build3()}if(t==='plan')renderPlan();if(t==='list')renderList();if(t==='files')$('#pn').value=S.name}
+  ['plan','d3','list','files'].forEach(v=>$('#v-'+v).hidden=v!==t);if(t==='d3'){init3();build3()}if(t==='plan')renderPlan();if(t==='list')renderList();if(t==='files'){$('#pn').value=S.name;renderProjs()}}
 
 /* ---------- podlažia ---------- */
 function chips(){const h=S.floors.map(f=>`<button data-f="${f.id}" aria-pressed="${f.id===cur}">${esc(f.name)}</button>`).join('')+`<button data-f="+" aria-label="Pridať podlažie">+ podlažie</button>`;
@@ -322,13 +352,14 @@ function planSVG(o){const{P,s,pal,W,H}=o;let h='',arcs='';
 const floorRooms=f=>S.rooms.filter(r=>r.floor===f);
 function ghostRooms(){const f=floorOf(cur),below=S.floors.filter(x=>x.elev<f.elev).sort((a,b)=>b.elev-a.elev)[0];return below?floorRooms(below.id):[]}
 function renderPlan(){if(tab!=='plan')return;const bb=svg.getBoundingClientRect(),W=bb.width,H=bb.height;
-  const PP=q=>[q[0]*V.s+V.ox,q[1]*V.s+V.oy];svg.innerHTML=planSVG({P:PP,s:V.s,pal:PAL,W,H,grid:1,rooms:floorRooms(cur),ghost:ghostRooms(),sel})+stairsSVG(PP,stairsBelow(),PAL,1)+stairsSVG(PP,floorStairs(cur),PAL,0,selSt);
+  const PP=q=>[q[0]*V.s+V.ox,q[1]*V.s+V.oy];svg.innerHTML=bgSVG(PP)+planSVG({P:PP,s:V.s,pal:PAL,W,H,grid:1,rooms:floorRooms(cur),ghost:ghostRooms(),sel})+stairsSVG(PP,stairsBelow(),PAL,1)+stairsSVG(PP,floorStairs(cur),PAL,0,selSt);
   if(!floorRooms(cur).length&&!D)svg.innerHTML+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">Nakreslite ju prstom alebo dajte + Miestnosť</text>`;
+  if(PL&&PL.k==='cal')svg.innerHTML+=PL.pts.map(q=>{const c=PP(q);return`<circle cx="${c[0]}" cy="${c[1]}" r="8" fill="#ff4f00" stroke="#fff" stroke-width="2"/>`}).join('');
   if(D)svg.innerHTML+=drawOverlay();
   else{if(sel&&room(sel)&&room(sel).floor===cur&&!selIt&&!isLock())svg.innerHTML+=handles(room(sel));svg.innerHTML+=itemHits()}
   renderSel()}
 function bounds(rs){let a=[1e9,1e9,-1e9,-1e9];for(const r of rs)for(const q of wp(r)){a[0]=Math.min(a[0],q[0]);a[1]=Math.min(a[1],q[1]);a[2]=Math.max(a[2],q[0]);a[3]=Math.max(a[3],q[1])}return rs.length?a:[0,0,8,8]}
-let fitted=0;function fitView(){const bb=svg.getBoundingClientRect(),W=bb.width||360,H=bb.height||500;fitted=W>0;const b=bounds(floorRooms(cur).concat(ghostRooms())),top=56,bot=130;
+let fitted=0;function fitView(){const bb=svg.getBoundingClientRect(),W=bb.width||360,H=bb.height||500;fitted=W>0;let b=bounds(floorRooms(cur).concat(ghostRooms()));const fb=floorOf(cur).bg;if(fb&&bgSrc(cur)){const e=[fb.x,fb.y,fb.x+fb.w,fb.y+fb.h];b=floorRooms(cur).length||ghostRooms().length?[Math.min(b[0],e[0]),Math.min(b[1],e[1]),Math.max(b[2],e[2]),Math.max(b[3],e[3])]:e}const top=56,bot=130;
   const s=Math.min((W-50)/(b[2]-b[0]||1),(H-top-bot)/(b[3]-b[1]||1));V.s=Math.max(8,Math.min(200,s));
   V.ox=(W-(b[2]-b[0])*V.s)/2-b[0]*V.s;V.oy=top+(H-top-bot-(b[3]-b[1])*V.s)/2-b[1]*V.s;renderPlan()}
 function zoomAt(k,cx,cy){const ns=Math.max(5,Math.min(400,V.s*k));const wx=(cx-V.ox)/V.s,wy=(cy-V.oy)/V.s;V.s=ns;V.ox=cx-wx*ns;V.oy=cy-wy*ns;renderPlan()}
@@ -428,15 +459,15 @@ function cornerAt(p){const r=room(PL.t);if(!r)return endPlace();const Wp=wp(r),n
   const mv=it=>{if(it.wall>i)it.wall++;else if(it.wall===i&&it.off>=t-0.01){it.wall=i+1;it.off=r3(it.off-t)}};
   commit(()=>{const W=Wp.slice();W.splice(i+1,0,q);(r.ops||[]).forEach(mv);(r.el||[]).forEach(mv);if(r.wx)r.wx.splice(i+1,0,r.wx[i]?{...r.wx[i]}:null);setPts(r,W)});toast('Roh pridaný, teraz ho môžete potiahnuť')}
 function setPts(r,W){const mx=Math.min(...W.map(q=>q[0])),my=Math.min(...W.map(q=>q[1]));shiftLights(r,r3(mx),r3(my));r.x=r3(mx);r.y=r3(my);r.pts=W.map(q=>[r3(q[0]-mx),r3(q[1]-my)])}
-function placeAt(p){if(PL.k==='c')return cornerAt(p);if(PL.k==='s')return placeStair(p);
+function placeAt(p){if(PL.k==='cal')return calAt(p);if(PL.k==='c')return cornerAt(p);if(PL.k==='s')return placeStair(p);
   if(PL.k==='l'){const r=floorRooms(cur).find(r=>inside(p,wp(r)));if(!r)return toast('Ťuknite dovnútra miestnosti');let i;commit(()=>{r.lt=r.lt||[];r.lt.push({x:r3(R5(p[0])-r.x),y:r3(R5(p[1])-r.y),n:1});i=r.lt.length-1});endPlace();sel=r.id;selIt={k:'l',i};renderPlan();return focusOn(p)}const nw=nearWall(p,floorRooms(cur));if(!nw||nw.d*V.s>60)return toast('Ťuknite bližšie k stene miestnosti');const r=nw.r,pl=PL;
   let it,k;if(pl.k==='o'){k='o';it=pl.t==='d'?{t:'d',w:0.9,h:2.0,sill:0}:pl.t==='p'?{t:'p',w:1.0,h:2.1,sill:0}:pl.t==='g'?{t:'g',w:2.5,h:2.2,sill:0,gk:'sekc'}:{t:'o',w:1.2,h:1.4,sill:0.9}}else{k='e';it={t:pl.t,n:pl.t==='sw'?1:2,h:ELT[pl.t].h}}
   fitItem(it,k,nw);let i;commit(()=>{if(k==='o'){r.ops=r.ops||[];r.ops.push(it);i=r.ops.length-1}else{r.el=r.el||[];r.el.push(it);i=r.el.length-1}});
   endPlace();sel=r.id;selIt={k,i};renderPlan();focusOn(p)}
-function startPlace(k,t){PL={k,t};if(k==='c'){sel=t;selIt=null;$('#v-plan').classList.add('drawing');$('#placebar').hidden=false;$('#plX').textContent='Hotovo';
+function startPlace(k,t){PL={k,t,pts:[]};if(k==='c'){sel=t;selIt=null;$('#v-plan').classList.add('drawing');$('#placebar').hidden=false;$('#plX').textContent='Hotovo';
     $('#plInfo').textContent='Ťuknite na stenu a pridá sa nový roh, ktorý potom potiahnete. Ťuknutím na existujúci roh ho odoberiete.';renderPlan();return}
   $('#plX').textContent='Zrušiť';sel=null;selIt=null;$('#v-plan').classList.add('drawing');$('#placebar').hidden=false;
-  $('#plInfo').textContent=k==='l'?'Ťuknite do miestnosti, kam chcete stropné svetlo. Potom ho môžete posúvať prstom.':k==='s'?'Ťuknite na miesto, kde schody začínajú (prvý stupeň). Potom ich môžete posúvať, otáčať a upraviť.':`Ťuknite na stenu, kam chcete vložiť: ${k==='o'?OPN[t].toLowerCase():ELT[t].n.toLowerCase()}.${t==='p'?' Priechod otvorí aj stenu susednej miestnosti.':''}`;renderPlan()}
+  $('#plInfo').textContent=k==='cal'?'Mierka: ťuknite na začiatok a potom na koniec steny (alebo kóty), ktorej skutočnú dĺžku poznáte.':k==='l'?'Ťuknite do miestnosti, kam chcete stropné svetlo. Potom ho môžete posúvať prstom.':k==='s'?'Ťuknite na miesto, kde schody začínajú (prvý stupeň). Potom ich môžete posúvať, otáčať a upraviť.':`Ťuknite na stenu, kam chcete vložiť: ${k==='o'?OPN[t].toLowerCase():ELT[t].n.toLowerCase()}.${t==='p'?' Priechod otvorí aj stenu susednej miestnosti.':''}`;renderPlan()}
 function endPlace(){PL=null;$('#v-plan').classList.remove('drawing');$('#placebar').hidden=true}
 $('#itemBtn').onclick=()=>{$('#pick').hidden=false};$('#pkX').onclick=()=>{$('#pick').hidden=true};
 document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{$('#pick').hidden=true;const[k,t]=b.dataset.pk.split(':');startPlace(k,t)});
@@ -572,6 +603,71 @@ function stairMeshes(target,list){const m=new THREE.MeshLambertMaterial({color:0
   for(const st of list){const y0=floorOf(st.floor).elev,steps=stairSteps(st),rise=st.h/Math.max(2,Math.round(st.n)),g=new THREE.Group();g.name='Schody';
     steps.forEach((p,k)=>{const sh=new THREE.Shape(p.map(v=>new THREE.Vector2(v[0],-v[1]))),geo=new THREE.ExtrudeGeometry(sh,{depth:(k+1)*rise,bevelEnabled:false}),me=new THREE.Mesh(geo,m);me.rotation.x=-Math.PI/2;me.position.y=y0;g.add(me)});
     target.add(g)}}
+
+/* ---------- náčrt z fotky: podklad a rozpoznanie ---------- */
+const BGK='plan3d.bg.',bgCache={};
+function bgSrc(fid){if(!(fid in bgCache)){try{bgCache[fid]=localStorage.getItem(BGK+fid)}catch(e){bgCache[fid]=null}}return bgCache[fid]}
+function setBgSrc(fid,src){bgCache[fid]=src;try{src?localStorage.setItem(BGK+fid,src):localStorage.removeItem(BGK+fid)}catch(e){toast('Podklad je príliš veľký na uloženie, zostane len do zatvorenia')}}
+function bgSVG(P){const f=floorOf(cur),b=f.bg,src=b&&bgSrc(cur);if(!src)return'';const a=P([b.x,b.y]);
+  return`<image href="${src}" x="${a[0]}" y="${a[1]}" width="${b.w*V.s}" height="${b.h*V.s}" opacity="${b.op||0.4}" preserveAspectRatio="none" pointer-events="none"/>`}
+let NP=null,SMP=null;
+(async()=>{try{if(window.claude&&claude.use){const sm=await claude.use('sample');if(sm){const l=await sm.limits();if(l&&l.images)SMP=sm}}}catch(e){}npUI()})();
+function npUI(){const has=!!(floorOf(cur).bg&&bgSrc(cur));$('#npBg').hidden=!has;if(has)$('#npOp').value=Math.round((floorOf(cur).bg.op||0.4)*100);
+  $('#npAI').hidden=!SMP;$('#npHint').textContent=SMP?'Najlepšie funguje čitateľný náčrt zhora, s kótami (napr. 4,20 alebo 420). Výsledok skontrolujte a rozmery doupravte.':'Automatické rozpoznanie funguje vo verzii aplikácie otvorenej v Claude. Tu môžete náčrt použiť ako podklad, nastaviť mierku a miestnosti obkresliť prstom.'}
+function openNew(){NP=null;$('#npMenu').hidden=false;$('#npImg').hidden=true;$('#npStat').textContent='';npUI();$('#newp').hidden=false}
+$('#newBtn').onclick=openNew;$('#npX').onclick=()=>{$('#newp').hidden=true};
+$('#npDraw').onclick=()=>{$('#newp').hidden=true;$('#drawBtn').click()};$('#npAR').onclick=()=>{$('#newp').hidden=true;$('#arBtn').click()};
+$('#npCam').onclick=()=>$('#npFileC').click();$('#npGal').onclick=()=>$('#npFileG').click();
+async function scaled(src,max,q){const k=Math.min(1,max/Math.max(src.width,src.height)),c=document.createElement('canvas');c.width=Math.round(src.width*k);c.height=Math.round(src.height*k);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);return{c,blob:await new Promise(r=>c.toBlob(r,'image/jpeg',q))}}
+async function npFile(e){const f=e.target.files[0];e.target.value='';if(!f)return;$('#npStat').textContent='Načítavam obrázok…';
+  try{const bm=await createImageBitmap(f,{imageOrientation:'from-image'});const big=await scaled(bm,1568,0.85),sm=await scaled(bm,1200,0.6);
+    NP={blob:big.blob,url:sm.c.toDataURL('image/jpeg',0.6),w:big.c.width,h:big.c.height};$('#npPrev').src=NP.url;$('#npMenu').hidden=true;$('#npImg').hidden=false;$('#npStat').textContent=''}
+  catch(x){$('#npStat').textContent='';toast('Obrázok sa nepodarilo načítať. Skúste JPG alebo PNG.')}}
+$('#npFileC').onchange=npFile;$('#npFileG').onchange=npFile;
+function placeBg(x,y,w,h,op){const f=floorOf(cur);setBgSrc(cur,NP.url);commit(()=>{f.bg={x:r3(x),y:r3(y),w:r3(w),h:r3(h),op:op||0.4}})}
+$('#npTrace').onclick=()=>{if(!NP)return;const rs=floorRooms(cur),b=bounds(rs),W=10,H=W*NP.h/NP.w;placeBg(rs.length?b[2]+1:0,rs.length?b[1]:0,W,H,0.5);
+  $('#newp').hidden=true;show('plan');fitView();startPlace('cal')};
+$('#npOp').oninput=()=>{const b=floorOf(cur).bg;if(b){b.op=+$('#npOp').value/100;save();renderPlan()}};
+$('#npCal').onclick=()=>{$('#newp').hidden=true;show('plan');startPlace('cal')};
+$('#npBgDel').onclick=()=>{const f=floorOf(cur);commit(()=>{delete f.bg});setBgSrc(cur,null);npUI();renderPlan()};
+async function calAt(p){PL.pts.push(p);renderPlan();if(PL.pts.length<2)return;const[a,b]=PL.pts,d=Math.hypot(b[0]-a[0],b[1]-a[1]);endPlace();renderPlan();
+  if(d<0.01)return toast('Body sú príliš blízko');const v=await ask('Mierka podkladu',`Medzi bodmi je teraz ${fmt(d)} m. Zadajte skutočnú dĺžku.`,[{label:'Skutočná dĺžka (m)',value:'',num:1}],'Nastaviť');
+  if(!v)return;const L=num(v[0],0);if(L<=0)return toast('Zadajte dĺžku v metroch, napr. 4,2');const k=L/d,f=floorOf(cur);
+  commit(()=>{const g=f.bg;g.x=r3(a[0]+(g.x-a[0])*k);g.y=r3(a[1]+(g.y-a[1])*k);g.w=r3(g.w*k);g.h=r3(g.h*k)});fitView();
+  toast('Mierka nastavená. Teraz obkreslite miestnosti prstom.');setTimeout(()=>$('#drawBtn').click(),300)}
+const AIP=(W,H)=>`You are reading a photo of a floor plan of a house or flat, usually hand-drawn on paper, possibly printed. The image is ${W}x${H} pixels.
+Return ONLY a JSON object, no other text:
+{"rooms":[{"name":"Obývačka","pts":[[0,0],[5.2,0],[5.2,4.4],[0,4.4]],"doors":[{"wall":1,"off":1.6,"w":0.9}],"windows":[{"wall":0,"off":1.5,"w":1.6}]}],"plan_px":[x0,y0,x1,y1],"note":"short remark in Slovak"}
+Rules:
+- Coordinates in meters; x to the right, y downward; one shared coordinate system for the whole plan with origin at the top-left corner of the drawing, so walls shared by two rooms have the same coordinates.
+- pts = corners of the room's inner outline in order around the room. Wall i is the edge from pts[i] to pts[i+1] (the last one goes back to pts[0]).
+- off = distance in meters along wall i from pts[i] to the start of the door or window; w = its width.
+- Use dimensions written on the sketch (meters like 4,20 or 4.2, or centimeters like 420; convert to meters). Where none are written, estimate realistic sizes from proportions (interior doors about 0.8-0.9 m, entrance door about 1 m).
+- Walls drawn roughly straight or perpendicular are meant to be straight and at right angles: snap them.
+- Room names in Slovak, as written on the sketch, else by purpose (Obývačka, Kuchyňa, Spálňa, Detská izba, Kúpeľňa, WC, Chodba, Predsieň, Šatník, Technická miestnosť, Garáž...).
+- plan_px = pixel bounding box in the image of the outer outline of the whole plan (for overlaying the photo).
+- If the image is not a floor plan, return {"rooms":[],"note":"why, in Slovak"}.`;
+function parseJ(t){if(t&&typeof t==='object')return t;const m=String(t||'').match(/\{[\s\S]*\}/);if(!m)throw new Error('bez JSON');return JSON.parse(m[0])}
+$('#npAI').onclick=async()=>{if(!NP||!SMP)return;const st=$('#npStat'),bt=$('#npAI');bt.disabled=true;st.textContent='Rozpoznávam náčrt, môže to trvať do minúty…';
+  try{let d;try{d=parseJ(await SMP.json(AIP(NP.w,NP.h),{images:[NP.blob],modelTier:'complex'}))}catch(x){if(x&&x.code)throw x;const r=await SMP(AIP(NP.w,NP.h),{images:[NP.blob],modelTier:'complex'});d=parseJ(r.text)}
+    const n=buildAI(d);if(!n){st.textContent='Na obrázku sa nepodarilo nájsť miestnosti. '+(d.note?String(d.note):'Skúste ostrejšiu fotku zhora.');return}
+    $('#newp').hidden=true;show('plan');fitView();toast(`${n===1?'Vytvorená 1 miestnosť':n<5?`Vytvorené ${n} miestnosti`:`Vytvorených ${n} miestností`}. Skontrolujte rozmery: ťuknite na miestnosť → Upraviť.`)}
+  catch(x){st.textContent=x&&x.code==='not_granted'?'Rozpoznanie nie je povolené. Použite podklad a obkreslenie.':x&&x.code==='rate_limited'?'Príliš veľa požiadaviek, skúste o chvíľu.':'Rozpoznanie zlyhalo. Skúste znova alebo použite podklad a obkreslenie.'}
+  finally{bt.disabled=false}};
+function buildAI(d){const num2=v=>{const n=+v;return isFinite(n)?n:NaN};
+  const rs=(d&&Array.isArray(d.rooms)?d.rooms:[]).map(r=>({name:String(r.name||'Miestnosť').slice(0,40),P:(Array.isArray(r.pts)?r.pts:[]).map(q=>[num2(q&&q[0]),num2(q&&q[1])]).filter(q=>isFinite(q[0])&&isFinite(q[1])),doors:r.doors||[],windows:r.windows||[]})).filter(r=>r.P.length>=3&&area(r.P)>=0.3);
+  if(!rs.length)return 0;const all=rs.flatMap(r=>r.P),mx=Math.min(...all.map(q=>q[0])),my=Math.min(...all.map(q=>q[1])),Mx=Math.max(...all.map(q=>q[0])),My=Math.max(...all.map(q=>q[1]));
+  const ex=floorRooms(cur),b=bounds(ex),ox=ex.length?b[2]+1:0,oy=ex.length?b[1]:0;
+  commit(()=>{for(const r of rs){const W=r.P.map(q=>[R5(q[0]-mx+ox),R5(q[1]-my+oy)]),n=W.length,x=Math.min(...W.map(q=>q[0])),y=Math.min(...W.map(q=>q[1])),ops=[];
+      const op=(o,t)=>{const i=Math.round(num2(o&&o.wall));if(!(i>=0&&i<n))return;const L=Math.hypot(W[(i+1)%n][0]-W[i][0],W[(i+1)%n][1]-W[i][1]),w=Math.min(L,num2(o.w)>0.3?num2(o.w):(t==='d'?0.9:1.2)),off=Math.max(0,Math.min(L-w,num2(o.off)||0));
+        ops.push(t==='d'?{t:'d',wall:i,off:r3(off),w:r3(w),h:2,sill:0}:{t:'o',wall:i,off:r3(off),w:r3(w),h:1.4,sill:0.9})};
+      r.doors.forEach(o=>op(o,'d'));r.windows.forEach(o=>op(o,'o'));
+      S.rooms.push({id:uid(),name:r.name,floor:cur,h:2.6,x:r3(x),y:r3(y),pts:W.map(q=>[r3(q[0]-x),r3(q[1]-y)]),ops})}
+    const px=Array.isArray(d.plan_px)?d.plan_px.map(num2):[];
+    if(px.length===4&&px[2]-px[0]>20&&px[3]-px[1]>20&&Mx>mx&&My>my){const kx=(Mx-mx)/(px[2]-px[0]),ky=(My-my)/(px[3]-px[1]),f=floorOf(cur);setBgSrc(cur,NP.url);
+      f.bg={x:r3(ox-px[0]*kx),y:r3(oy-px[1]*ky),w:r3(NP.w*kx),h:r3(NP.h*ky),op:0.3}}});
+  return rs.length}
 
 /* ---------- šikmý strop ---------- */
 function lineDist(p,w){return(p[0]-w.a[0])*w.n[0]+(p[1]-w.a[1])*w.n[1]}
@@ -740,10 +836,20 @@ $('#xObj').onclick=()=>{const g=geo3();if(!g)return toast('3D knižnica sa nena�
   saveFile(fname('obj'),new Blob([s],{type:'text/plain'}))};
 $('#xJson').onclick=()=>saveFile(fname('json'),new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
 $('#xCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Záloha skopírovaná do schránky')}catch(e){toast('Kopírovanie nie je dostupné')}};
-$('#iFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.floors||!d.rooms)throw 0;commit(()=>{S=d});cur=S.floors[0].id;sel=null;orb.fitted=0;renderAll();toast('Projekt načítaný')}catch(x){toast('Súbor nie je platná záloha')}e.target.value=''};
-$('#pn').onchange=e=>commit(()=>S.name=e.target.value.trim()||'Môj dom');
-$('#newP').onclick=async()=>{if(!await ask('Nový projekt?','Aktuálny projekt sa nahradí prázdnym. Odporúčame najprv uložiť zálohu JSON. Vrátiť sa dá tlačidlom Späť.',[],'Začať nový'))return;commit(()=>S=blank());cur=S.floors[0].id;sel=null;orb.fitted=0;show('plan');renderAll();fitView()};
-$('#sampleP').onclick=async()=>{if(!await ask('Načítať ukážku?','Aktuálny projekt sa nahradí ukážkovým domom. Vrátiť sa dá tlačidlom Späť.',[],'Načítať'))return;commit(()=>S=sample());cur=S.floors[0].id;sel=null;orb.fitted=0;show('plan');renderAll();fitView()};
+$('#iFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.floors||!d.rooms)throw 0;keepCur();delete d.pid;commit(()=>{S=d});renderProjs();cur=S.floors[0].id;sel=null;orb.fitted=0;renderAll();toast('Projekt načítaný')}catch(x){toast('Súbor nie je platná záloha')}e.target.value=''};
+$('#pn').onchange=e=>{commit(()=>S.name=e.target.value.trim()||'Môj dom');renderProjs()};
+function renderProjs(){const P=projs(),ids=Object.keys(P).sort((a,b)=>P[b].t-P[a].t),el=$('#projList');
+  el.innerHTML=ids.length?ids.map(id=>{const p=P[id],on=id===S.pid,d=new Date(p.t);return`<div class="prj${on?' on':''}"><div><b>${esc(p.name||'Bez názvu')}</b><small>${on?'otvorený · ':''}${p.n||0} miestn. · ${d.toLocaleDateString('sk-SK')} ${d.toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit'})}</small></div>${on?'':`<button data-po="${esc(id)}">Otvoriť</button>`}<button class="ghost" data-pd="${esc(id)}" aria-label="Zmazať projekt">🗑</button></div>`}).join(''):'<p class="hint">Zatiaľ žiadne uložené projekty. Ťuknite na Uložiť projekt.</p>';
+  $('#pSave').textContent=S.pid&&P[S.pid]?'💾 Uložené – premenovať':'💾 Uložiť projekt'}
+async function nameProj(t,v){const r=await ask(t,'',[{label:'Názov projektu',value:v}],'Uložiť');return r?(r[0].trim()||'Môj dom'):null}
+$('#pSave').onclick=async()=>{const n=await nameProj('Uložiť projekt',S.sample?'Môj dom':S.name);if(n==null)return;commit(()=>{S.name=n;if(!S.pid||!projs()[S.pid])S.pid=uid()});if(putProj())toast('Projekt uložený');$('#pn').value=S.name;renderProjs()};
+$('#pSaveAs').onclick=async()=>{const n=await nameProj('Uložiť ako kópiu',S.name+' (kópia)');if(n==null)return;keepCur();commit(()=>{S.name=n;S.pid=uid()});if(putProj())toast('Uložené ako nový projekt');$('#pn').value=S.name;renderProjs()};
+$('#projList').onclick=async e=>{const o=e.target.closest('[data-po]'),d=e.target.closest('[data-pd]'),P=projs();
+  if(o){const p=P[o.dataset.po];if(!p)return;keepCur();commit(()=>{S=JSON.parse(JSON.stringify(p.d))});cur=S.floors[0].id;sel=null;orb.fitted=0;show('plan');renderAll();fitView();toast(`Otvorený projekt ${S.name}`)}
+  if(d){const p=P[d.dataset.pd];if(!p||!await ask('Zmazať projekt?',`Projekt „${p.name}“ sa natrvalo odstráni zo zoznamu.`,[],'Zmazať'))return;
+    const Q=projs();delete Q[d.dataset.pd];localStorage.setItem(PK,JSON.stringify(Q));if(S.pid===d.dataset.pd){delete S.pid;save()}renderProjs()}};
+$('#newP').onclick=async()=>{if(!await ask('Nový projekt?','Aktuálny projekt zostane uložený v zozname Moje projekty.',[],'Začať nový'))return;keepCur();commit(()=>S=blank());cur=S.floors[0].id;sel=null;orb.fitted=0;show('plan');renderAll();fitView()};
+$('#sampleP').onclick=async()=>{if(!await ask('Načítať ukážku?','Aktuálny projekt zostane uložený v zozname Moje projekty.',[],'Načítať'))return;keepCur();commit(()=>S=sample());cur=S.floors[0].id;sel=null;orb.fitted=0;show('plan');renderAll();fitView()};
 
 /* ---------- AR meranie ---------- */
 const AR_NO='AR meranie tu nefunguje: toto okno nepovoľuje kameru. Otvorte samostatnú verziu aplikácie priamo v Chrome (adresa https://…), alebo zadajte rozmery ručne cez + Miestnosť.';
